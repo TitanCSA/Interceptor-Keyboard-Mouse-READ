@@ -1,18 +1,45 @@
 # Interceptor Keyboard Mouse READ
 
-C++ SDK and examples for Windows x64. The existing API and packet layouts are
-retained. The READ driver candidate captures keyboard and mouse input at class
-read completion.
+SDK C++17 et filtres clavier/souris pour Windows x64. La variante READ capture les événements au retour de la lecture des pilotes de classe Windows. Les interfaces du SDK de la famille sont conservées.
 
-Unsigned submission cabinets for Demo 1.0.6.0 and Release 1.0.3.0 have passed
-build and package validation. Runtime verification and Windows signing are
-pending. This repository provides the user-mode SDK and examples.
+## Télécharger
 
-## Build the SDK and console examples
+| Édition | Version | Contenu |
+|---|---|---|
+| Démo | 1.0.6.0 | Installateur graphique, console, exemples et essai d’une heure par démarrage |
+| Release | 1.0.3.0 | Installateurs, exemples et outil d’activation par clé |
+
+Les packages Windows intègrent les pilotes et catalogues signés par Microsoft.
+
+- [Versions et téléchargements](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases)
+- [Présentation et SDK](https://licences.configcsa.com/interceptor-keyboard-mouse-read)
+- [Achat et activation](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat)
+
+## Installer
+
+Ouvrez `InterceptorSetup.exe` ou `InterceptorSetupConsole.exe`. L’installation configure le pilote et son filtre READ. Redémarrez si l’installateur le demande. Dans l’édition Release, ouvrez ensuite `InterceptorActivation.exe` et activez la clé de la famille correspondante.
+
+## SDK et exemples
+
+Le SDK se trouve dans [Interceptor](Interceptor). Les sources des [exemples console](Examples/Console) et [graphiques](Examples/UI) sont incluses. Le ZIP de chaque édition contient les exécutables d’exemple.
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ```
 
-[Original Interceptor-Keyboard-Mouse documentation](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse#readme)
+Les exemples console sont générés dans `bin/Native`. Pour compiler l’exemple graphique, lancez `Examples/UI/Build.ps1` avec `-BridgePath bin/Native/InterceptorViewerBridge.dll`.
+
+## Sources des installateurs
+
+- [Interface graphique](InstallerUI)
+- [Interface console](InstallerConsole)
+- [Sources Release](InstallerRelease)
+
+Pour reconstruire les installateurs de la démo, extrayez l’archive de compilation de la version correspondante, puis utilisez ses dossiers `Payload` et `Recovery`.
+
+```powershell
+.\Build-ReadInstallers.ps1 -SignedPayload C:\BuildInputs\Payload -RecoveryDirectory C:\BuildInputs\Recovery
+```
+
+Le code source du pilote noyau reste privé.
