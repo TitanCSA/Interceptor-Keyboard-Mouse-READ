@@ -7,7 +7,8 @@ SDK C++17 et filtres clavier/souris pour Windows x64. La variante READ capture l
 | Édition | Version | Contenu |
 |---|---|---|
 | Démo | 1.0.6.0 | Installateur graphique, console, exemples et essai d’une heure par démarrage |
-| Release | 1.0.3.0 | Installateurs, exemples et outil d’activation par clé |
+| Release à clé dédiée | [1.0.4.0](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/release-1.0.4.0) | Pilote signé par Microsoft, installateurs, SDK et outil d’activation. Activation en attente du service de licences. |
+| Release historique | 1.0.3.0 | Installateurs, exemples et outil d’activation par clé |
 
 Les packages Windows intègrent les pilotes et catalogues signés par Microsoft.
 

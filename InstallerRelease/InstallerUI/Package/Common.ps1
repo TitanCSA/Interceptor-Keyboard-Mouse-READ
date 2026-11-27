@@ -58,7 +58,7 @@ function Assert-InterceptorPayload([string]$Payload,[switch]$AllowDevelopment) {
     if(Test-Path -LiteralPath (Join-Path $Payload 'Signing.json')){$names+= 'Signing.json'}
     $policy=Get-Content -LiteralPath (Join-Path $Payload 'Signing.json') -Raw|ConvertFrom-Json
     if([version]$policy.DriverVersion -lt [version]'1.0.2.6'){throw 'This installer requires the input mapper packages, version 1.0.2.6 or later.'}
-    if($policy.LicenseProduct -ne 2 -or $policy.LicenseOnly -ne $true -or $policy.ClockRequired -ne $false -or $policy.TrialSeconds -ne 0 -or $policy.LicenseProtocol -ne 5 -or $policy.KeyOnly -ne $true -or $policy.HardwareBinding -ne $false){throw 'This installer requires the key-only protocol v5 license-only release payload.'}
+    if($policy.LicenseProduct -ne 133 -or $policy.LicenseOnly -ne $true -or $policy.ClockRequired -ne $false -or $policy.TrialSeconds -ne 0 -or $policy.LicenseProtocol -ne 5 -or $policy.KeyOnly -ne $true -or $policy.HardwareBinding -ne $false){throw 'This installer requires the key-only protocol v5 license-only release payload.'}
     if(Test-Path -LiteralPath (Join-Path $Payload 'TitanDemoClock.sys')){throw 'Unexpected demo component in the licensed release.'}
     foreach($name in $names) {
         $path=Join-Path $Payload $name

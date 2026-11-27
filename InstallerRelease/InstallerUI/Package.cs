@@ -64,7 +64,7 @@ namespace InterceptorSetup {
     using(var input=OpenEntry(entry,4096))using(var reader=new StreamReader(input,Encoding.UTF8)){
      var policy=Json.Deserialize<Dictionary<string,object>>(reader.ReadToEnd());
      if(policy==null||!policy.ContainsKey("Schema")||Convert.ToInt32(policy["Schema"])!=1||!policy.ContainsKey("Mode"))throw new InvalidDataException("Invalid signing policy.");
-     if(!policy.ContainsKey("LicenseProduct")||Convert.ToInt32(policy["LicenseProduct"])!=2||!policy.ContainsKey("LicenseProtocol")||Convert.ToInt32(policy["LicenseProtocol"])!=5)throw new InvalidDataException("The package belongs to a different licensed product or protocol.");
+     if(!policy.ContainsKey("LicenseProduct")||Convert.ToInt32(policy["LicenseProduct"])!=133||!policy.ContainsKey("LicenseProtocol")||Convert.ToInt32(policy["LicenseProtocol"])!=5)throw new InvalidDataException("The package belongs to a different licensed product or protocol.");
      string mode=Convert.ToString(policy["Mode"]);if(mode!="Development"&&mode!="Microsoft")throw new InvalidDataException("Unknown signing mode.");return mode;
     }
    }
