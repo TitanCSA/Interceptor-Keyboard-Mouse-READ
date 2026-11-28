@@ -68,6 +68,11 @@ try {
     Write-Host 'Installation verified. Physical input passes through until an application opens capture.'
 }catch{
     $code=if($logged){Write-InterceptorFailure $_}else{Write-Host $_.Exception.ToString();if($script:InterceptorLastExitCode -notin @(0,3010)){$script:InterceptorLastExitCode}else{1}}
+    $readRestored=$true
+    if($readChanges.Count){
+        try{Set-InterceptorReadBinding -Service InterceptorKeyboardMouseReadClass -Restore $readChanges | Out-Null}
+        catch{$readRestored=$false;Write-Host ('READ filter rollback is pending: '+$_.Exception.Message)}
+    }
     $safeToRemove=$false
     if($script:InterceptorProcessTimedOut){
         Write-Host 'A setup command exceeded its deadline. Binding rollback and package deletion are deferred; recovery and operation evidence are retained. Restart Windows normally, then retry.'
@@ -83,11 +88,7 @@ try {
             if(!$safeToRemove){Write-Host ('Restoration is incomplete or needs a restart (code '+$restore+'). Driver packages and recovery files are retained.')}
         }catch{Write-Host ('Restoration failed; driver packages and recovery are retained: '+$_.Exception.Message)}
     }else{$safeToRemove=$true}
-    if($readChanges.Count){
-        try{Set-InterceptorReadBinding -Service InterceptorKeyboardMouseReadClass -Disable -OnlyClass $readChanges}
-        catch{$safeToRemove=$false;Write-Host ('READ filter rollback is pending: '+$_.Exception.Message)}
-    }
-    if($stagingStarted -and $safeToRemove){
+    if($stagingStarted -and $safeToRemove -and $readRestored){
         try{foreach($package in (Get-InterceptorPackages|Where-Object {$_.Driver -notin $existingPackages})){Remove-InterceptorPackage $package.Driver}}
         catch{Write-Host ('Owned package cleanup is pending: '+$_.Exception.Message)}
     }

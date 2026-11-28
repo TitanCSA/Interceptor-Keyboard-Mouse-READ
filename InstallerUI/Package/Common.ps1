@@ -83,8 +83,8 @@ function Assert-InterceptorPayload([string]$Payload,[switch]$AllowDevelopment) {
     }
     return $mode
 }
-function Set-InterceptorReadBinding([string]$Service,[switch]$Disable,[string[]]$OnlyClass) {
-    & (Join-Path $PSScriptRoot 'Set-InterceptorReadFilter.ps1') -Service $Service -Disable:$Disable -OnlyClass $OnlyClass -PassThru
+function Set-InterceptorReadBinding([string]$Service,[switch]$Disable,[object[]]$Restore) {
+    & (Join-Path $PSScriptRoot 'Set-InterceptorReadFilter.ps1') -Service $Service -Disable:$Disable -Restore $Restore -PassThru -IncludeSnapshot
 }
 . (Join-Path $PSScriptRoot 'Lifecycle.ps1')
 
