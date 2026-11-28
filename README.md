@@ -1,43 +1,41 @@
 # Interceptor Keyboard Mouse READ
 
-SDK C++17 et filtres clavier/souris pour Windows x64. La variante READ capture les événements au retour de la lecture des pilotes de classe Windows. Les interfaces du SDK de la famille sont conservées.
+SDK et pilotes pour claviers et souris compatibles sur Windows x64. Le filtre READ traite les lectures clavier et souris au niveau des pilotes de classe Windows. Le SDK est compatible C++17.
 
-## Télécharger
+## Télécharger et comprendre les éditions
 
-| Édition | Version | Contenu |
+| Édition | Version | Accès |
 |---|---|---|
-| Démo | 1.0.7.0 | Installateur graphique, console, exemples et essai d’une heure par démarrage |
-| Release à clé dédiée | 1.0.5.0 | Pilote signé par Microsoft, installateurs, SDK et outil d’activation. Clé dédiée à cette édition. |
-| Release historique | 1.0.3.0 | Installateurs, exemples et outil d’activation par clé |
+| Démo | 1.0.7.0 | [ZIP public et exemples](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.7.0) · une heure d’essai par démarrage |
+| Release | 1.0.5.0 | [Achat et téléchargement privé](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat) · clé dédiée à cette édition |
 
-Les packages Windows intègrent les pilotes et catalogues signés par Microsoft.
+Les pilotes et catalogues de ces versions sont signés par Microsoft. [Présentation](https://licences.configcsa.com/interceptor-keyboard-mouse-read) · [Installation et guide C++](https://licences.configcsa.com/interceptor-keyboard-mouse-read/docs) · [Référence SDK](docs/API.md)
 
-- [Télécharger la démo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.7.0)
-- [Présentation et SDK](https://licences.configcsa.com/interceptor-keyboard-mouse-read)
-- [Achat et activation](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat)
+## Installer et faire un premier essai
 
-## Installer
+1. Extrait le ZIP sur Windows 10 ou 11 x64. Si une autre édition Interceptor est installée, désinstalle-la avec son installeur, puis redémarre Windows.
+2. Lance `InterceptorSetup.exe` en administrateur, ou exécute `InterceptorSetupConsole.exe /install` dans un terminal administrateur. Dans le ZIP Release, les deux fichiers se trouvent dans `Installers/`.
+3. Redémarre si l’installateur le demande. Pour la Release, ouvre ensuite `InterceptorActivation.exe` et entre la clé de cette édition.
+4. Lance un seul [exemple](Examples/Console) à la fois. Pour tester le clavier, l’exemple 01 échange H et J. Pour la souris, l’exemple 03 inverse le mouvement vertical.
 
-Ouvrez `InterceptorSetup.exe` ou `InterceptorSetupConsole.exe`. L’installation configure le pilote et son filtre READ. Redémarrez si l’installateur le demande. Dans l’édition Release, ouvrez ensuite `InterceptorActivation.exe` et activez la clé de la famille correspondante.
+Pour désinstaller, utilise l’interface de l’installateur ou `InterceptorSetupConsole.exe /uninstall`, puis termine le redémarrage demandé. Le [guide de dépannage](https://licences.configcsa.com/interceptor-keyboard-mouse-read/docs#errors) couvre les erreurs d’installation et de capture.
 
-## SDK et exemples
+## Utiliser ou compiler le SDK
 
-Le SDK se trouve dans [Interceptor](Interceptor). Les sources des [exemples console](Examples/Console) et [graphiques](Examples/UI) sont incluses. Le ZIP de chaque édition contient les exécutables d’exemple.
+Intègre les deux fichiers [Interceptor.h et Interceptor.cpp](Interceptor) au même projet C++17. Pour la Release, utilise les fichiers du ZIP obtenu après achat. Les [exemples console](Examples/Console) et [graphiques](Examples/UI) sont disponibles ici.
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ```
 
-Les exemples console sont générés dans `bin/Native`. Pour compiler l’exemple graphique, lancez `Examples/UI/Build.ps1` avec `-BridgePath bin/Native/InterceptorViewerBridge.dll`.
+Les exécutables console sont générés dans `bin/Native`. Pour construire l’exemple graphique, utilise `Examples/UI/Build.ps1` avec `-BridgePath bin/Native/InterceptorViewerBridge.dll`.
 
 ## Sources des installateurs
 
-- [Interface graphique](InstallerUI)
-- [Interface console](InstallerConsole)
-- [Sources Release](InstallerRelease)
+[Interface graphique](InstallerUI) · [Interface console](InstallerConsole) · [Sources de l’installateur Release](InstallerRelease)
 
-Pour reconstruire les installateurs de la démo, extrayez l’archive de compilation de la version correspondante, puis utilisez ses dossiers `Payload` et `Recovery`.
+Pour compiler les installateurs Démo, extrais le ZIP `BuildInputs` du téléchargement de la même version, puis passe ses dossiers `Payload` et `Recovery` au script.
 
 ```powershell
 .\Build-ReadInstallers.ps1 -SignedPayload C:\BuildInputs\Payload -RecoveryDirectory C:\BuildInputs\Recovery
