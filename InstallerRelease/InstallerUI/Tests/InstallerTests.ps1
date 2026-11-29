@@ -118,6 +118,7 @@ $caseDirectory=Join-Path $ReportDirectory 'Transactions'
 New-Item -ItemType Directory -Path (Join-Path $caseDirectory 'Payload') -Force|Out-Null
 [IO.File]::WriteAllText((Join-Path $caseDirectory 'Install.ps1'),$install)
 [IO.File]::WriteAllText((Join-Path $caseDirectory ('Payload\'+$sys)),'fixture')
+[IO.File]::WriteAllText((Join-Path $caseDirectory 'Payload\InstallerAuditReadFixture.sys'),'read fixture')
 $mock=@'
 $ErrorActionPreference='Stop'
 $case=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'case.json') -Raw|ConvertFrom-Json
@@ -131,8 +132,13 @@ function Get-InterceptorWindowsTool($n){return 'unused'}
 function Enter-InterceptorOperation {}
 function Assert-InterceptorInstallationBoundary {}
 $script:InterceptorService='InstallerAuditFixture'
-function Test-Path { param($LiteralPath) return [bool]$case.PendingRemoval }
+$script:InterceptorReadService='InstallerAuditReadFixture'
+function Test-Path { param($LiteralPath) return ($case.PendingRemoval -and $LiteralPath.EndsWith($script:InterceptorReadService)) }
 function Get-ItemProperty { param($LiteralPath,$ErrorAction) return [pscustomobject]@{DeleteFlag=1} }
+function Read-InterceptorState {
+ if($case.RestartPending){return [pscustomobject]@{ControllerAssociation=[pscustomobject]@{Pending=$true;Boot='2026-01-01T00:00:00.0000000Z'}}}
+}
+function Get-CimInstance {return [pscustomobject]@{LastBootUpTime=[DateTime]::new(2026,1,1,0,0,0,[DateTimeKind]::Utc)}}
 function Start-InterceptorLog($n){$events.Add('log')}
 function Stop-Transcript {}
 function Get-InterceptorDataRoot {return $PSScriptRoot}
@@ -149,7 +155,19 @@ function Get-InterceptorPackages {
 function Remove-InterceptorFinalCleanup {}
 function Install-InterceptorRecovery {$events.Add('recovery')}
 function Add-InterceptorPackage($p){$script:staged=$true;if($case.StageRestart){$script:InterceptorNeedsReboot=$true}}
-function Set-InterceptorReadBinding {}
+function Set-InterceptorReadBinding {
+ param($Service,[switch]$CheckOnly)
+ if($CheckOnly){
+  if($case.ReadConflict){throw 'Another READ filter is registered'}
+  return ($case.PreviousReadBinding -or $case.ReadUpgrade)
+ }
+ if($case.ReadRegistrationFailed){$script:InterceptorLastExitCode=7;throw 'READ registration failed'}
+ if($case.ReadRestart){'keyboard'}
+}
+function Get-InterceptorInstalledDriverHash($Service){
+ if($case.ReadUpgrade){return 'previous image'}
+ return (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot ('Payload\'+$Service+'.sys'))).Hash
+}
 function Invoke-InterceptorSetupHelper($h,$arguments,$timeout=0){
  $mode=$arguments[0];$events.Add($mode)
  if($mode -eq '--install' -and $case.Fail){
@@ -170,23 +188,33 @@ function Exit-InterceptorOperation {[IO.File]::WriteAllText((Join-Path $PSScript
 '@
 [IO.File]::WriteAllText((Join-Path $caseDirectory 'Common.ps1'),$mock)
 $pwsh=Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
+$transactionScenarios=0
 foreach($c in @(
  @{Fail=$false;Restore=0;Timeout=$false;StageRestart=$false},
  @{Fail=$false;Restore=0;Timeout=$false;StageRestart=$true},
  @{Fail=$false;Restore=0;Timeout=$false;StageRestart=$false;ManufacturerRestart=$true},
+ @{ReadRestart=$true},
+ @{ReadUpgrade=$true},
  @{PendingRemoval=$true},
+ @{RestartPending=$true},
+ @{ReadConflict=$true},
+ @{ReadRegistrationFailed=$true;Restore=0},
+ @{Fail=$true;Restore=0;PreviousReadBinding=$true},
  @{Fail=$true;Restore=3010;Timeout=$false;StageRestart=$false},
  @{Fail=$true;Restore=7;Timeout=$false;StageRestart=$false},
  @{Fail=$true;Restore=0;Timeout=$false;StageRestart=$false},
  @{Fail=$true;Restore=0;Timeout=$true;StageRestart=$false}
 )){
+ $transactionScenarios++
  [IO.File]::WriteAllText((Join-Path $caseDirectory 'case.json'),($c|ConvertTo-Json))
  $r=Invoke-InterceptorProcess $pwsh @('-NoProfile','-NonInteractive','-File',(Join-Path $caseDirectory 'Install.ps1')) -Capture
  $events=Get-Content -LiteralPath (Join-Path $caseDirectory 'events.json') -Raw|ConvertFrom-Json
- if($c.PendingRemoval){Expect ($r.ExitCode -eq 3010 -and $events.Count -eq 0) 'Pending service removal changed installation state';continue}
- if(!$c.Fail){Expect ($r.ExitCode -eq $(if($c.StageRestart -or $c.ManufacturerRestart){3010}else{0})) 'Reboot code lost';Expect ('verify' -in $events) 'Success without PnP verification'}
+ if($c.PendingRemoval -or $c.RestartPending){Expect ($r.ExitCode -eq 3010 -and $events.Count -eq 0) 'A pending restart changed installation state';continue}
+ if($c.ReadConflict){Expect ($r.ExitCode -eq 1 -and $events.Count -eq 0) 'A READ conflict was discovered after installation began';continue}
+ if($c.ReadRegistrationFailed){Expect ($r.ExitCode -eq 7 -and 'remove=oem2.inf' -notin $events) 'Driver packages were removed after a failed READ registration';continue}
+ if(!$c.Fail){Expect ($r.ExitCode -eq $(if($c.StageRestart -or $c.ManufacturerRestart -or $c.ReadRestart -or $c.ReadUpgrade){3010}else{0})) 'Reboot code lost';Expect ('verify' -in $events) 'Success without PnP verification'}
  elseif($c.Timeout){Expect ($r.ExitCode -eq 1460 -and '--restore' -notin $events -and 'remove=oem2.inf' -notin $events) 'Timeout caused competing rollback/deletion'}
- else{Expect ($r.ExitCode -eq 7) 'Original failure code lost';Expect (('remove=oem2.inf' -in $events) -eq ($c.Restore -eq 0)) 'Unsafe package removal before restoration completed'}
+ else{Expect ($r.ExitCode -eq 7) 'Original failure code lost';Expect (('remove=oem2.inf' -in $events) -eq ($c.Restore -eq 0 -and !$c.PreviousReadBinding)) 'Unsafe package removal before restoration completed'}
  if($c.ManufacturerRestart){
   $sequence=[array]$events
   Expect ([array]::IndexOf($sequence,'restore-manufacturer') -gt [array]::IndexOf($sequence,'--install') -and
@@ -200,15 +228,19 @@ foreach($c in @(
 $completionDirectory=Join-Path $ReportDirectory 'DeferredAssociation'
 New-Item -ItemType Directory -Path (Join-Path $completionDirectory 'Payload') -Force|Out-Null
 [IO.File]::WriteAllText((Join-Path $completionDirectory ('Payload\'+$sys)),'fixture')
+[IO.File]::WriteAllText((Join-Path $completionDirectory 'Payload\InstallerAuditReadFixture.sys'),'read fixture')
 Copy-Item -LiteralPath (Join-Path $source 'Package\CompleteAssociation.ps1') -Destination $completionDirectory
 $completionMock=@'
 $ErrorActionPreference='Stop'
-$script:fixtureSys=Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Payload') -Filter '*.sys'|Select-Object -First 1 -ExpandProperty FullName
-$script:InterceptorLastExitCode=0;$script:healthReached=$false
-$script:state=[pscustomobject]@{Schema=1;PendingUninstall=$false;Devices=@();ControllerAssociation=[pscustomobject]@{Pending=$true;DriverSHA256=(Get-FileHash -LiteralPath $script:fixtureSys).Hash;Boot='earlier';LastError=0;UsbMigrationVerified=$false}}
+$script:InterceptorReadService='InstallerAuditReadFixture'
+$script:fixtureRead=Join-Path $PSScriptRoot 'Payload\InstallerAuditReadFixture.sys'
+$script:fixtureSys=Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Payload') -Filter '*.sys'|Where-Object FullName -NE $script:fixtureRead|Select-Object -First 1 -ExpandProperty FullName
+$script:InterceptorService=[IO.Path]::GetFileNameWithoutExtension($script:fixtureSys)
+$script:InterceptorLastExitCode=0;$script:healthReached=$false;$script:probeReached=$false
+$script:state=[pscustomobject]@{Schema=1;PendingUninstall=$false;Devices=@();ControllerAssociation=[pscustomobject]@{Pending=$true;DriverSHA256=(Get-FileHash -LiteralPath $script:fixtureSys).Hash;ReadDriverSHA256=(Get-FileHash -LiteralPath $script:fixtureRead).Hash;Boot='earlier';LastError=0;UsbMigrationVerified=$false}}
 function Assert-Administrator {}
 function Enter-InterceptorOperation {}
-function Exit-InterceptorOperation {[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'result.json'),([pscustomobject]@{HealthReached=$script:healthReached}|ConvertTo-Json))}
+function Exit-InterceptorOperation {[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'result.json'),([pscustomobject]@{HealthReached=$script:healthReached;ProbeReached=$script:probeReached}|ConvertTo-Json))}
 function Import-InterceptorRecoveryAssembly {}
 function Read-InterceptorState {return $script:state}
 function Write-InterceptorState($s) {$script:state=$s}
@@ -216,20 +248,29 @@ function Start-InterceptorLog($s) {}
 function Stop-Transcript {}
 function Assert-InterceptorPayload($p) {}
 function Assert-InterceptorUsbPackage($p) {}
-function Get-CimInstance($ClassName,$Filter){if($ClassName -eq 'Win32_OperatingSystem'){return [pscustomobject]@{LastBootUpTime=[DateTime]::UtcNow}};return [pscustomobject]@{State='Running';PathName=$script:fixtureSys}}
-function Invoke-InterceptorSetupHelper($h,$a){if($a[0] -eq '--status'){return 0};$script:InterceptorLastExitCode=7;return 7}
+function Get-CimInstance {return [pscustomobject]@{LastBootUpTime=[DateTime]::UtcNow}}
+function Get-InterceptorInstalledDriverHash($Service,[switch]$RequireRunning){
+ if($Service -eq $script:InterceptorReadService -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'mismatch'))){return 'previous image'}
+ return (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot ('Payload\'+$Service+'.sys'))).Hash
+}
+function Set-InterceptorReadBinding {return $true}
+function Invoke-InterceptorSetupHelper($h,$a){if($a[0] -eq '--status'){$script:probeReached=$true;return 0};$script:InterceptorLastExitCode=7;return 7}
 function Set-InterceptorPhase($p) {}
 function Save-InterceptorBaseline {return $script:state}
 function Get-InterceptorSetupState($h){return [pscustomobject]@{devices=@()}}
 function Initialize-InterceptorKeyboardMouseReleaseControllers($h){$script:InterceptorLastExitCode=7;throw 'Fixture initialization failed'}
 function Wait-InterceptorSetupDevices {$script:healthReached=$true;return 0}
 function Complete-InterceptorOperation($c) {}
-function Write-InterceptorFailure($e){return $script:InterceptorLastExitCode}
+function Write-InterceptorFailure($e){if($script:InterceptorLastExitCode){return $script:InterceptorLastExitCode};return 1}
 '@
 [IO.File]::WriteAllText((Join-Path $completionDirectory 'Common.ps1'),$completionMock)
 $r=Invoke-InterceptorProcess $pwsh @('-NoProfile','-NonInteractive','-File',(Join-Path $completionDirectory 'CompleteAssociation.ps1')) -Capture
 $completion=Get-Content -LiteralPath (Join-Path $completionDirectory 'result.json') -Raw|ConvertFrom-Json
-Expect ($r.ExitCode -eq 7 -and !$completion.HealthReached) 'Deferred association failure was hidden by PnP verification'
+Expect ($r.ExitCode -eq 7 -and $completion.ProbeReached -and !$completion.HealthReached) 'Deferred association failure was hidden by PnP verification'
+[IO.File]::WriteAllText((Join-Path $completionDirectory 'mismatch'),'fixture')
+$r=Invoke-InterceptorProcess $pwsh @('-NoProfile','-NonInteractive','-File',(Join-Path $completionDirectory 'CompleteAssociation.ps1')) -Capture
+$completion=Get-Content -LiteralPath (Join-Path $completionDirectory 'result.json') -Raw|ConvertFrom-Json
+Expect ($r.ExitCode -eq 1 -and !$completion.ProbeReached -and !$completion.HealthReached) 'Deferred setup accepted a different class filter image'
 
 $managed=Join-Path $ReportDirectory ('ManagedTests-'+[guid]::NewGuid().ToString('N')+'.exe')
 Add-Type -Path @((Join-Path $source 'Package.cs'),(Join-Path $source 'LicenseSetup.cs'),(Join-Path $PSScriptRoot 'ManagedInstallerTests.cs')) -OutputAssembly $managed -OutputType ConsoleApplication -ReferencedAssemblies 'System.dll','System.Core.dll','System.Web.Extensions.dll','System.IO.Compression.dll','System.ServiceProcess.dll'
@@ -245,7 +286,7 @@ $functions=@($ast.FindAll({param($n)$n -is [Management.Automation.Language.Funct
 Expect ($functions.Count -eq 2) 'Uninstall policy functions missing'
 $literalRoot="'"+(Join-Path $source 'Package').Replace("'","''")+"'"
 foreach($definition in $functions){. ([scriptblock]::Create($definition.Extent.Text.Replace('$PSScriptRoot',$literalRoot)))}
-function UninstallCase([int]$Restore,[bool]$Owned,[bool]$PackageRestart=$false) {
+function UninstallCase([int]$Restore,[bool]$Owned,[bool]$PackageRestart=$false,[bool]$ReadRemovalPending=$false) {
  $script:uninstallEvents=New-Object Collections.Generic.List[string]
  $script:restoreCode=$Restore;$script:ownedAfter=$Owned;$script:packageRestart=$PackageRestart;$script:removedPackages=$false
  $script:InterceptorNeedsReboot=$false
@@ -258,7 +299,13 @@ function UninstallCase([int]$Restore,[bool]$Owned,[bool]$PackageRestart=$false) 
  function Get-InterceptorSetupState {return [pscustomobject]@{devices=$(if($script:ownedAfter){@([pscustomobject]@{owned=$true})}else{@()})}}
  function Get-InterceptorPackages {if(!$script:removedPackages){[pscustomobject]@{Driver='oem1.inf'}}}
  function Remove-InterceptorPackage($p){$script:uninstallEvents.Add('remove-package');$script:removedPackages=$true;$script:InterceptorNeedsReboot=$script:packageRestart}
+ function Test-Path {param($LiteralPath) return ($ReadRemovalPending -and $LiteralPath.EndsWith($script:InterceptorReadService))}
  function Get-Service {}
+ function Get-InterceptorWindowsTool {return 'unused'}
+ function Invoke-InterceptorProcess($File,$Arguments,$TimeoutMs){
+  $script:uninstallEvents.Add('delete='+$Arguments[1])
+  return [pscustomobject]@{ExitCode=1072}
+ }
  function Remove-InterceptorKeyboardMouseReleaseRecoveryService {$script:uninstallEvents.Add('remove-recovery')}
  function Remove-InterceptorFinalCleanup {$script:uninstallEvents.Add('remove-task')}
  function Register-InterceptorFinalCleanup {$script:uninstallEvents.Add('schedule-cleanup')}
@@ -273,11 +320,14 @@ $u=UninstallCase 0 $false
 Expect ($u -eq 0 -and 'remove-package' -in $script:uninstallEvents -and 'remove-recovery' -in $script:uninstallEvents) 'Clean uninstallation did not finish'
 $u=UninstallCase 0 $false $true
 Expect ($u -eq 3010 -and 'schedule-cleanup' -in $script:uninstallEvents) 'Package deletion restart was not retained'
+$u=UninstallCase 0 $false -ReadRemovalPending $true
+Expect ($u -eq 3010 -and ('delete='+$script:InterceptorReadService) -in $script:uninstallEvents -and
+    'schedule-cleanup' -in $script:uninstallEvents) 'READ service removal did not request cleanup after restarting'
 $failed=$false
 try{UninstallCase 7 $false|Out-Null}catch{$failed=$true}
 Expect ($failed -and 'remove-package' -notin $script:uninstallEvents) 'Failed input restoration removed driver packages'
 
-[ordered]@{Passed=$true;Checks=$checks;FastProcessExits=75;WindowsProblemCodes=57;TransactionScenarios=6;NoHostDriverChanges=$true;MaintenanceSHA256=(Get-FileHash -LiteralPath (Join-Path $source 'Package\Maintenance.ps1')).Hash}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ReportDirectory 'installer-tests.json') -Encoding UTF8
+[ordered]@{Passed=$true;Checks=$checks;FastProcessExits=75;WindowsProblemCodes=57;TransactionScenarios=$transactionScenarios;NoHostDriverChanges=$true;MaintenanceSHA256=(Get-FileHash -LiteralPath (Join-Path $source 'Package\Maintenance.ps1')).Hash}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $ReportDirectory 'installer-tests.json') -Encoding UTF8
 # Exercise the real mode transaction with an isolated PnP and journal fixture.
 & {
     . (Join-Path $source 'Package\MapperModes.ps1')

@@ -6,8 +6,8 @@ SDK et pilotes pour claviers et souris compatibles sur Windows x64. Le filtre RE
 
 | Édition | Version | Accès |
 |---|---|---|
-| Démo | 1.0.7.0 | [ZIP public et exemples](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.7.0) · une heure d’essai par démarrage |
-| Release | 1.0.5.0 | [Achat et téléchargement privé](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat) · clé dédiée à cette édition |
+| Démo | 1.0.8.0 | [ZIP public et exemples](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.8.0/Interceptor-Keyboard-Mouse-READ-Demo-1.0.8.0.zip) · une heure d’essai par démarrage |
+| Release | 1.0.7.0 | [Achat et téléchargement privé](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat) · clé dédiée à cette édition |
 
 Les pilotes et catalogues de ces versions sont signés par Microsoft. [Présentation](https://licences.configcsa.com/interceptor-keyboard-mouse-read) · [Installation et guide C++](https://licences.configcsa.com/interceptor-keyboard-mouse-read/docs) · [Référence SDK](docs/API.md)
 
@@ -35,7 +35,7 @@ Les exécutables console sont générés dans `bin/Native`. Pour construire l’
 
 [Interface graphique](InstallerUI) · [Interface console](InstallerConsole) · [Sources de l’installateur Release](InstallerRelease)
 
-Pour compiler les installateurs Démo, extrais le ZIP `BuildInputs` du téléchargement de la même version, puis passe ses dossiers `Payload` et `Recovery` au script.
+Pour compiler les installateurs Démo, extrais le [ZIP BuildInputs](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.8.0/Interceptor-Keyboard-Mouse-READ-Demo-1.0.8.0-BuildInputs.zip) du téléchargement de la même version, puis passe ses dossiers `Payload` et `Recovery` au script.
 
 ```powershell
 .\Build-ReadInstallers.ps1 -SignedPayload C:\BuildInputs\Payload -RecoveryDirectory C:\BuildInputs\Recovery

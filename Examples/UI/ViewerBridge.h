@@ -15,7 +15,7 @@
 enum VIEWER_STATUS : uint32_t {
     ViewerStopped=0, ViewerStarting=1, ViewerRunning=2, ViewerNoDevices=3,
     ViewerRebootRequired=4, ViewerBackendUnavailable=5, ViewerError=6, ViewerRevoked=7,
-    ViewerPreparing=8, ViewerPreparationTimeout=9, ViewerTrialExpired=10
+    ViewerPreparing=8, ViewerPreparationTimeout=9, ViewerTrialExpired=10, ViewerActivationRequired=11, ViewerDriverMissing=12, ViewerUpdateRequired=13
 };
 enum VIEWER_STATE_FLAGS : uint32_t {
     ViewerHasInput=1, ViewerDecodeUnsupported=2, ViewerDecodeError=4,

@@ -27,7 +27,8 @@ try {
     if($code -eq 0){$code=Initialize-InterceptorKeyboardMouseReleaseControllers $helper}
     Set-InterceptorPhase 'Verify Windows device startup'
     $code=Wait-InterceptorSetupDevices $helper $script:InterceptorBeforeSetup -RestartRequested:($code -eq 3010)
-    Set-InterceptorPendingControllers $code (Get-FileHash -LiteralPath (Join-Path $payload 'InterceptorKeyboardMouseRelease.sys') -Algorithm SHA256).Hash
+    $readHash=(Get-FileHash -LiteralPath (Join-Path $payload ($script:InterceptorReadService+'.sys')) -Algorithm SHA256).Hash
+    Set-InterceptorPendingControllers $code (Get-FileHash -LiteralPath (Join-Path $payload 'InterceptorKeyboardMouseRelease.sys') -Algorithm SHA256).Hash $readHash
     Complete-InterceptorOperation $code
     Write-Host 'Association completed for supported HID profiles. Explicit original-driver choices were preserved.'
     if($code -eq 3010) { Write-Host 'Windows demande un redemarrage pour terminer.' }

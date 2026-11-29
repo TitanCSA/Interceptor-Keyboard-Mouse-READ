@@ -101,10 +101,10 @@ function Register-InterceptorCertificateAdds($State,[string]$Thumbprint) {
     }
     Write-InterceptorState $State
 }
-function Set-InterceptorPendingControllers([int]$Code,[string]$DriverSHA256) {
+function Set-InterceptorPendingControllers([int]$Code,[string]$DriverSHA256,[string]$ReadDriverSHA256) {
     $state=Read-InterceptorState
     if(!$state){throw 'Installation journal missing for controller association.'}
-    $pending=[pscustomobject]@{Pending=($Code -eq 3010);DriverSHA256=$DriverSHA256;Boot=(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o');LastError=0}
+    $pending=[pscustomobject]@{Pending=($Code -eq 3010);DriverSHA256=$DriverSHA256;ReadDriverSHA256=$ReadDriverSHA256;Boot=(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o');LastError=0}
     $state|Add-Member -NotePropertyName ControllerAssociation -NotePropertyValue $pending -Force
     Write-InterceptorState $state
     if($pending.Pending){Write-Host 'Association des manettes en attente : apres redemarrage, rouvrir cet installeur pour la terminer.'}
@@ -176,10 +176,14 @@ function Get-InterceptorFinalCleanupTask {
     return $task
 }
 function Invoke-InterceptorCleanUninstall([switch]$Finalize) {
+    if(Test-Path -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\InterceptorKeyboardMouseRelease'){
+        $script:InterceptorLastExitCode=1638
+        throw 'Uninstall the release edition first. Its class filter uses the same service name.'
+    }
     Import-InterceptorRecoveryAssembly
     Stop-InterceptorRecovery
     $state=Read-InterceptorState
-    $reboot=@(Set-InterceptorReadBinding -Service InterceptorKeyboardMouseReadClass -Disable).Count -gt 0
+    $reboot=@(Set-InterceptorReadBinding -Service $script:InterceptorReadService -Disable).Count -gt 0
     if($state){
         if(Restore-InterceptorManufacturerBindings $state){return Set-InterceptorUninstallPending $state -Finalize:$Finalize}
         $saved=[InterceptorRecovery.Devices]::Read((ConvertTo-Json -InputObject @($state.Devices) -Depth 10))
@@ -208,16 +212,14 @@ function Invoke-InterceptorCleanUninstall([switch]$Finalize) {
     foreach($package in Get-InterceptorPackages){Remove-InterceptorPackage $package.Driver}
     $reboot=$reboot -or $script:InterceptorNeedsReboot
     $remaining=@(Get-InterceptorPackages)
-    $service=$script:InterceptorService
-    $serviceKey='HKLM:\SYSTEM\CurrentControlSet\Services\'+$service
-    $driver=Get-Service -Name $service -ErrorAction SilentlyContinue
-    $running=$false
-    if($driver){$running=$driver.Status -ne 'Stopped';$driver.Dispose()}
-    # PnP can stop a driver and mark it for deletion without clearing its
-    # service key. A subsequent installer must not see success until it is gone.
-    if(Test-Path -LiteralPath $serviceKey){
+    foreach($service in @($script:InterceptorService,$script:InterceptorReadService)){
+        $serviceKey='HKLM:\SYSTEM\CurrentControlSet\Services\'+$service
+        if(!(Test-Path -LiteralPath $serviceKey)){continue}
+        $driver=Get-Service -Name $service -ErrorAction SilentlyContinue
+        $running=$false
+        if($driver){try{$running=$driver.Status -ne 'Stopped'}finally{$driver.Dispose()}}
         $delete=Invoke-InterceptorProcess (Get-InterceptorWindowsTool 'sc.exe') @('delete',$service) -TimeoutMs 30000
-        if($delete.ExitCode -notin @(0,1060,1072)){throw ('Driver service removal failed: '+$delete.ExitCode)}
+        if($delete.ExitCode -notin @(0,1060,1072)){throw ("Driver service removal failed for $service ("+$delete.ExitCode+').')}
         $reboot=$reboot -or $running -or $delete.ExitCode -eq 1072 -or (Test-Path -LiteralPath $serviceKey)
     }
     if($remaining.Count){$reboot=$true}

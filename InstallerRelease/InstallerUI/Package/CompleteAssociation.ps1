@@ -11,17 +11,21 @@ try {
         Assert-InterceptorPayload $payload|Out-Null
         Assert-InterceptorUsbPackage $payload
         $expected=(Get-FileHash -LiteralPath (Join-Path $payload 'InterceptorKeyboardMouseRelease.sys') -Algorithm SHA256).Hash
-        if($state.ControllerAssociation.DriverSHA256 -cne $expected){throw 'Un autre paquet a demande cette association. Reouvrir son installeur ; aucune association modifiee.'}
+        $expectedRead=(Get-FileHash -LiteralPath (Join-Path $payload ($script:InterceptorReadService+'.sys')) -Algorithm SHA256).Hash
+        if($state.ControllerAssociation.DriverSHA256 -cne $expected -or
+           ($state.ControllerAssociation.ReadDriverSHA256 -and $state.ControllerAssociation.ReadDriverSHA256 -cne $expectedRead)){
+            throw 'This installer does not match the driver pair that requested the pending association.'
+        }
         $boot=(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o')
         if(!$state.ControllerAssociation.Pending -and $state.ControllerAssociation.UsbMigrationVerified){$code=0}
         elseif($state.ControllerAssociation.Pending -and $state.ControllerAssociation.Boot -eq $boot){
             Write-Host 'Windows doit redemarrer avant la suite des associations. Aucun peripherique redemarre par ce script.';$code=3010
         } else {
-            $driver=Get-CimInstance Win32_SystemDriver -Filter "Name='InterceptorKeyboardMouseRelease'"
-            $driverPath=[string]$driver.PathName
-            if($driverPath.StartsWith('\SystemRoot\',[StringComparison]::OrdinalIgnoreCase)){$driverPath=Join-Path $env:WINDIR $driverPath.Substring(12)}
-            $driverPath=$driverPath -replace '^\\\?\?\\',''
-            if(!$driver -or $driver.State -ne 'Running' -or (Get-FileHash -LiteralPath $driverPath -Algorithm SHA256).Hash -cne $expected){throw 'Le pilote attendu ne fonctionne pas apres redemarrage. Association differee conservee.'}
+            if((Get-InterceptorInstalledDriverHash $script:InterceptorService -RequireRunning) -cne $expected -or
+               (Get-InterceptorInstalledDriverHash $script:InterceptorReadService) -cne $expectedRead -or
+               !(Set-InterceptorReadBinding -Service $script:InterceptorReadService -CheckOnly)){
+                throw 'The expected READ driver pair is unavailable after restart. Association remains pending.'
+            }
             $helper=Join-Path $payload 'InterceptorExample.exe'
             if((Invoke-InterceptorSetupHelper $helper @('--status')) -ne 0){throw 'API du pilote indisponible apres redemarrage.'}
             # Include devices first connected after the initial installation

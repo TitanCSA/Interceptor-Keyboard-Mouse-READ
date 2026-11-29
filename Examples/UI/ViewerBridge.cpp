@@ -114,6 +114,9 @@ struct Session {
 void Run(uint8_t mask,uint8_t controllers) noexcept {
     Session s;
     try{
+        const auto use=Interceptor::Get_Driver_Use_Status();
+        if(use.state==Interceptor::Driver_Use_State::TrialExpired){Status(ViewerTrialExpired,IC_ERROR_TRIAL_EXPIRED);return;}
+        if(use.state==Interceptor::Driver_Use_State::ActivationRequired){Status(ViewerActivationRequired,IC_ERROR_LICENSE_REQUIRED);return;}
         const auto init=Interceptor::Init_AllDevices();
         {std::lock_guard<std::mutex> lock(snapshotLock);snapshot.initAssociated=init.associated;snapshot.initExisting=init.already_associated;}
         if(StopRequested())return;
@@ -155,7 +158,10 @@ void Run(uint8_t mask,uint8_t controllers) noexcept {
         const DWORD error=ExceptionCode();uint32_t reason=0;
         if(s.capture){try{reason=Interceptor::Get_Status(s.capture.context.get()).last_reset_reason;}catch(...){}}
         Interceptor::Destroy_Context(s.capture);
-        if(!StopRequested())Status(error==IC_ERROR_TRIAL_EXPIRED || reason==IC_RESET_TRIAL_EXPIRED?ViewerTrialExpired:
+        if(!StopRequested())Status(error==IC_ERROR_LICENSE_REQUIRED?ViewerActivationRequired:
+            error==ERROR_FILE_NOT_FOUND || error==ERROR_PATH_NOT_FOUND?ViewerDriverMissing:
+            error==ERROR_REVISION_MISMATCH?ViewerUpdateRequired:
+            error==IC_ERROR_TRIAL_EXPIRED || reason==IC_RESET_TRIAL_EXPIRED?ViewerTrialExpired:
             error==ERROR_OPERATION_ABORTED?ViewerRevoked:
             error==ERROR_NOT_SUPPORTED?ViewerBackendUnavailable:
             error==ERROR_DEVICE_NOT_CONNECTED?ViewerNoDevices:

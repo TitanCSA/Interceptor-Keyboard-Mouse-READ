@@ -1,6 +1,7 @@
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 $script:InterceptorService='InterceptorKeyboardMouseRelease'
+$script:InterceptorReadService='InterceptorKeyboardMouseReadClass'
 function Assert-Administrator {
     if(!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Privileges administrateur requis.' }
     if(![Environment]::Is64BitProcess) { throw 'Utiliser Windows PowerShell x64.' }
@@ -106,8 +107,22 @@ function Initialize-InterceptorKeyboardMouseReleaseControllers([string]$Helper) 
     if($code -notin @(0,3010)){throw ('Controller initialization failed: '+$code)}
     return $code
 }
-function Set-InterceptorReadBinding([string]$Service,[switch]$Disable,[object[]]$Restore) {
-    & (Join-Path $PSScriptRoot 'Set-InterceptorReadFilter.ps1') -Service $Service -Disable:$Disable -Restore $Restore -PassThru -IncludeSnapshot
+function Set-InterceptorReadBinding([string]$Service,[switch]$Disable,[object[]]$Restore,[switch]$CheckOnly) {
+    & (Join-Path $PSScriptRoot 'Set-InterceptorReadFilter.ps1') -Service $Service -Disable:$Disable -Restore $Restore -CheckOnly:$CheckOnly -PassThru -IncludeSnapshot
+}
+function Get-InterceptorInstalledDriverHash([string]$Service,[switch]$RequireRunning) {
+    $driver=Get-CimInstance Win32_SystemDriver -Filter "Name='$Service'"
+    if(!$driver -or ($RequireRunning -and $driver.State -ne 'Running')){return $null}
+    $path=([string]$driver.PathName).Trim('"')
+    if($path.StartsWith('\SystemRoot\',[StringComparison]::OrdinalIgnoreCase)){
+        $path=Join-Path $env:WINDIR $path.Substring('\SystemRoot\'.Length)
+    }elseif($path.StartsWith('\??\',[StringComparison]::Ordinal)){
+        $path=$path.Substring('\??\'.Length)
+    }
+    $path=[Environment]::ExpandEnvironmentVariables($path)
+    if([IO.Path]::IsPathRooted($path) -and [IO.Path]::GetFileName($path) -ieq ($Service+'.sys')){
+        return (Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash
+    }
 }
 . (Join-Path $PSScriptRoot 'Lifecycle.ps1')
 

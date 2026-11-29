@@ -577,6 +577,7 @@ struct Input_Processing_Storage {
     std::vector<Controller_GIP_Raw_Input> gipRaw;
 };
 class Context {
+    std::mutex control;
 public:
     SourceHandles sources;
     Handle driver,events[IC_STREAM_COUNT],revoked;std::uint8_t mask=0;std::mutex readers[IC_STREAM_COUNT];
@@ -591,6 +592,32 @@ public:
     std::mutex processing;
     std::unique_ptr<Input_Processing_Storage> processingStorage;
     ~Context() {if(driver.value!=INVALID_HANDLE_VALUE) {CloseHandle(driver.value);driver.value=INVALID_HANDLE_VALUE;}}
+    // Keep the control handle stable for the entire synchronous operation.
+    // Waiters use the separate revocation event and never hold this lock.
+    template<class Call> decltype(auto) WithDriver(Call&& call) {
+        std::lock_guard<std::mutex> lock(control);
+        if(driver.value==INVALID_HANDLE_VALUE)
+            throw std::system_error(ERROR_OPERATION_ABORTED,std::system_category(),"Capture revoked");
+        return call(driver.value);
+    }
+    DWORD Request(DWORD code,const void* in,DWORD inBytes,void* out,DWORD outBytes) {
+        return WithDriver([&](HANDLE handle){return Io(handle,code,in,inBytes,out,outBytes);});
+    }
+    template<class T> Send_Result SendBound(DWORD code,const T* inputs,std::size_t count) {
+        if(!count)return {};
+        std::lock_guard<std::mutex> lock(control);
+        if(driver.value==INVALID_HANDLE_VALUE)return {0,ERROR_OPERATION_ABORTED};
+        return Send(code,inputs,count,driver.value);
+    }
+    void Abort() {
+        std::lock_guard<std::mutex> lock(control);
+        if(driver.value==INVALID_HANDLE_VALUE)return;
+        CloseHandle(driver.value);
+        driver.value=INVALID_HANDLE_VALUE;
+        SetEvent(revoked.value);
+        sources.clear();
+        processingStorage.reset();
+    }
     std::vector<Keyboard_Input> keyboard;
     std::vector<Mouse_Input> mouse;
 };
@@ -708,7 +735,7 @@ Context_Result Detail::Create_Selected_Context(std::uint8_t mask,std::uint8_t co
 }
 std::vector<Device_Info> Get_Devices(Context& c) {
     std::vector<std::uint64_t> raw((sizeof(IC_CREATE_RESULT)+IC_MAX_DEVICES*sizeof(Device_Info)+7)/8);
-    const auto bytes=Io(c.driver.value,IOCTL_IC_CONTEXT_DEVICES,nullptr,0,raw.data(),static_cast<DWORD>(raw.size()*8));
+    const auto bytes=c.Request(IOCTL_IC_CONTEXT_DEVICES,nullptr,0,raw.data(),static_cast<DWORD>(raw.size()*8));
     IC_CREATE_RESULT header{};if(bytes<sizeof(header))Fail("Invalid device snapshot",ERROR_INVALID_DATA);
     memcpy(&header,raw.data(),sizeof(header));
     if(header.version!=IC_VERSION || header.count>IC_MAX_DEVICES || bytes!=sizeof(header)+header.count*sizeof(Device_Info))Fail("Invalid device snapshot",ERROR_INVALID_DATA);
@@ -797,7 +824,7 @@ template<class T> void Get(Context& c,std::vector<T>& out,std::vector<Detail::Wi
     out.reserve(capacity);IC_GET request{IC_VERSION,count};
     if(scratch.size()<capacity)scratch.resize(capacity);
     try {
-        DWORD bytes=Io(c.driver.value,code,&request,sizeof(request),scratch.data(),static_cast<DWORD>(capacity*sizeof(Detail::Wire<T>)));
+        DWORD bytes=c.Request(code,&request,sizeof(request),scratch.data(),static_cast<DWORD>(capacity*sizeof(Detail::Wire<T>)));
         if(bytes%sizeof(Detail::Wire<T>) || bytes>capacity*sizeof(Detail::Wire<T>))Fail("Invalid Interceptor input response",ERROR_INVALID_DATA);
         Detail::AssignWire(out,scratch.data(),bytes/sizeof(Detail::Wire<T>));
     } catch(...) { out.clear();throw; }
@@ -812,8 +839,8 @@ std::vector<Mouse_Input> Get_Mouse_Input(Context& c,std::uint32_t count) {
 }
 Send_Result Send_Input(const Keyboard_Input* input,std::size_t count) { return Send(IOCTL_IC_SEND_KEYBOARD,input,count); }
 Send_Result Send_Input(const Mouse_Input* input,std::size_t count) { return Send(IOCTL_IC_SEND_MOUSE,input,count); }
-Send_Result Send_Input(Context& c,const Keyboard_Input* input,std::size_t count) { return Send(IOCTL_IC_SEND_OWNED_KEYBOARD,input,count,c.driver.value); }
-Send_Result Send_Input(Context& c,const Mouse_Input* input,std::size_t count) { return Send(IOCTL_IC_SEND_OWNED_MOUSE,input,count,c.driver.value); }
+Send_Result Send_Input(Context& c,const Keyboard_Input* input,std::size_t count) { return c.SendBound(IOCTL_IC_SEND_OWNED_KEYBOARD,input,count); }
+Send_Result Send_Input(Context& c,const Mouse_Input* input,std::size_t count) { return c.SendBound(IOCTL_IC_SEND_OWNED_MOUSE,input,count); }
 template<class T> std::uint32_t GetDirect(Context& c,T* out,std::uint32_t capacity,std::uint32_t count,unsigned stream,DWORD code) {
     if(!(c.mask&(1u<<stream)) || !out || !capacity || capacity>IC_CAPACITY || (count && std::min(count,IC_CAPACITY)>capacity))
         throw std::invalid_argument("Get: invalid stream/buffer/capacity");
@@ -827,11 +854,11 @@ template<class T> std::uint32_t GetDirect(Context& c,T* out,std::uint32_t capaci
             else return c.xinputhid;
         }();
         if(wire.size()<capacity)wire.resize(capacity);
-        const auto bytes=Io(c.driver.value,code,&request,sizeof(request),wire.data(),static_cast<DWORD>(capacity*sizeof(Detail::Wire<T>)));
+        const auto bytes=c.Request(code,&request,sizeof(request),wire.data(),static_cast<DWORD>(capacity*sizeof(Detail::Wire<T>)));
         if(bytes%sizeof(Detail::Wire<T>)||bytes>capacity*sizeof(Detail::Wire<T>))Fail("Invalid Interceptor input response",ERROR_INVALID_DATA);
         const auto n=bytes/sizeof(Detail::Wire<T>);for(std::size_t i=0;i<n;++i)Detail::AssignWire(out[i],wire[i]);return static_cast<std::uint32_t>(n);
     } else {
-        const DWORD bytes=Io(c.driver.value,code,&request,sizeof(request),out,static_cast<DWORD>(capacity*sizeof(T)));
+        const DWORD bytes=c.Request(code,&request,sizeof(request),out,static_cast<DWORD>(capacity*sizeof(T)));
         if(bytes%sizeof(T) || bytes>capacity*sizeof(T))Fail("Invalid Interceptor input response",ERROR_INVALID_DATA);
         return static_cast<std::uint32_t>(bytes/sizeof(T));
     }
@@ -847,22 +874,22 @@ std::uint32_t Get_Controller_Hid_Input(Context& c,Controller_Hid_Input* out,std:
     return GetDirect(c,out,capacity,count?std::min(count,IC_HID_CAPACITY):0,2,IOCTL_IC_GET_HID);
 }
 Send_Result Send_Input(const Controller_Hid_Input* in,std::size_t n) {return Send(IOCTL_IC_SEND_HID,in,n);}
-Send_Result Send_Input(Context& c,const Controller_Hid_Input* in,std::size_t n) {return Send(IOCTL_IC_SEND_OWNED_HID,in,n,c.driver.value);}
+Send_Result Send_Input(Context& c,const Controller_Hid_Input* in,std::size_t n) {return c.SendBound(IOCTL_IC_SEND_OWNED_HID,in,n);}
 void Get_Controller_Xinput_Input(Context& c,std::vector<Controller_Xinput_Input>& out,std::uint32_t count){Get(c,out,c.xusb,count,3,IOCTL_IC_GET_XUSB);}
 std::vector<Controller_Xinput_Input> Get_Controller_Xinput_Input(Context& c,std::uint32_t count){std::vector<Controller_Xinput_Input> out;Get_Controller_Xinput_Input(c,out,count);return out;}
 std::uint32_t Get_Controller_Xinput_Input(Context& c,Controller_Xinput_Input* out,std::uint32_t capacity,std::uint32_t count){if(capacity>IC_XUSB_CAPACITY)throw std::invalid_argument("XUSB capacity");return GetDirect(c,out,capacity,count?std::min(count,IC_XUSB_CAPACITY):0,3,IOCTL_IC_GET_XUSB);}
 Send_Result Send_Input(const Controller_Xinput_Input* in,std::size_t n){return Send(IOCTL_IC_SEND_XUSB,in,n);}
-Send_Result Send_Input(Context& c,const Controller_Xinput_Input* in,std::size_t n){return Send(IOCTL_IC_SEND_OWNED_XUSB,in,n,c.driver.value);}
+Send_Result Send_Input(Context& c,const Controller_Xinput_Input* in,std::size_t n){return c.SendBound(IOCTL_IC_SEND_OWNED_XUSB,in,n);}
 void Get_Controller_XinputHid_Input(Context& c,std::vector<Controller_XinputHid_Input>& out,std::uint32_t count){Get(c,out,c.xinputhid,count,4,IOCTL_IC_GET_XINPUTHID);}
 std::vector<Controller_XinputHid_Input> Get_Controller_XinputHid_Input(Context& c,std::uint32_t count){std::vector<Controller_XinputHid_Input> out;Get_Controller_XinputHid_Input(c,out,count);return out;}
 std::uint32_t Get_Controller_XinputHid_Input(Context& c,Controller_XinputHid_Input* out,std::uint32_t capacity,std::uint32_t count){if(capacity>IC_HID_CAPACITY)throw std::invalid_argument("XInputHID capacity");return GetDirect(c,out,capacity,count?std::min(count,IC_HID_CAPACITY):0,4,IOCTL_IC_GET_XINPUTHID);}
 Send_Result Send_Input(const Controller_XinputHid_Input* in,std::size_t n){return Send(IOCTL_IC_SEND_XINPUTHID,in,n);}
-Send_Result Send_Input(Context& c,const Controller_XinputHid_Input* in,std::size_t n){return Send(IOCTL_IC_SEND_OWNED_XINPUTHID,in,n,c.driver.value);}
+Send_Result Send_Input(Context& c,const Controller_XinputHid_Input* in,std::size_t n){return c.SendBound(IOCTL_IC_SEND_OWNED_XINPUTHID,in,n);}
 void Get_Controller_GIP_Input(Context& c,std::vector<Controller_GIP_Input>& out,std::uint32_t count){Get(c,out,c.gip,count,5,IOCTL_IC_GET_GIP);}
 std::vector<Controller_GIP_Input> Get_Controller_GIP_Input(Context& c,std::uint32_t count){std::vector<Controller_GIP_Input> out;Get_Controller_GIP_Input(c,out,count);return out;}
 std::uint32_t Get_Controller_GIP_Input(Context& c,Controller_GIP_Input* out,std::uint32_t capacity,std::uint32_t count){if(capacity>IC_GIP_CAPACITY)throw std::invalid_argument("GIP capacity");return GetDirect(c,out,capacity,count?std::min(count,IC_GIP_CAPACITY):0,5,IOCTL_IC_GET_GIP);}
 Send_Result Send_Input(const Controller_GIP_Input* in,std::size_t n){return Send(IOCTL_IC_SEND_GIP,in,n);}
-Send_Result Send_Input(Context& c,const Controller_GIP_Input* in,std::size_t n){return Send(IOCTL_IC_SEND_OWNED_GIP,in,n,c.driver.value);}
+Send_Result Send_Input(Context& c,const Controller_GIP_Input* in,std::size_t n){return c.SendBound(IOCTL_IC_SEND_OWNED_GIP,in,n);}
 void Get_Controller_GIP_Raw_Input(Context& c,std::vector<Controller_GIP_Raw_Input>& out,std::uint32_t count) {
     if(!c.gipRawSupported)Fail("Loaded driver has no complete GIP report API",ERROR_NOT_SUPPORTED);
     Get(c,out,c.gipRaw,count,5,IOCTL_IC_GET_GIP_RAW);
@@ -875,24 +902,25 @@ std::uint32_t Get_Controller_GIP_Raw_Input(Context& c,Controller_GIP_Raw_Input* 
 Send_Result Send_Input(const Controller_GIP_Raw_Input* in,std::size_t n){return Send(IOCTL_IC_SEND_GIP_RAW,in,n);}
 Send_Result Send_Input(Context& c,const Controller_GIP_Raw_Input* in,std::size_t n){
     if(!c.gipRawSupported)return {0,ERROR_NOT_SUPPORTED};
-    return Send(IOCTL_IC_SEND_OWNED_GIP_RAW,in,n,c.driver.value);
+    return c.SendBound(IOCTL_IC_SEND_OWNED_GIP_RAW,in,n);
 }
 std::vector<std::uint8_t> Get_Controller_XinputHid_Descriptor(Context& c,std::uint32_t id) {
     std::vector<std::uint8_t> out(65536);IC_GET request{IC_VERSION,id};
-    const auto bytes=Io(c.driver.value,IOCTL_IC_XINPUTHID_DESCRIPTOR,&request,sizeof(request),out.data(),static_cast<DWORD>(out.size()));
+    const auto bytes=c.Request(IOCTL_IC_XINPUTHID_DESCRIPTOR,&request,sizeof(request),out.data(),static_cast<DWORD>(out.size()));
     if(!bytes || bytes>out.size())Fail("Invalid XInputHID descriptor response",ERROR_INVALID_DATA);
     out.resize(bytes);return out;
 }
 std::vector<std::uint8_t> Get_Controller_Hid_Descriptor(Context& c,std::uint32_t id) {
     std::vector<std::uint8_t> out(65536);IC_GET request{IC_VERSION,id};
-    const auto bytes=Io(c.driver.value,IOCTL_IC_HID_DESCRIPTOR,&request,sizeof(request),out.data(),static_cast<DWORD>(out.size()));
+    const auto bytes=c.Request(IOCTL_IC_HID_DESCRIPTOR,&request,sizeof(request),out.data(),static_cast<DWORD>(out.size()));
     if(!bytes || bytes>out.size())Fail("Invalid HID descriptor response",ERROR_INVALID_DATA);
     out.resize(bytes);return out;
 }
 IC_STATUS Get_Status(Context* c) {
     IC_STATUS status{};Handle transient;
     if(!c)Open(transient);
-    DWORD bytes=Io(c?c->driver.value:transient.value,IOCTL_IC_STATUS,nullptr,0,&status,sizeof(status));
+    DWORD bytes=c?c->Request(IOCTL_IC_STATUS,nullptr,0,&status,sizeof(status)):
+        Io(transient.value,IOCTL_IC_STATUS,nullptr,0,&status,sizeof(status));
     if(bytes!=sizeof(status) || status.version!=IC_VERSION)Fail("Interceptor ABI mismatch",ERROR_REVISION_MISMATCH);
     return status;
 }
@@ -919,7 +947,7 @@ std::size_t Detail::ProcessInputs(Context& c,const Input_Callbacks& callbacks,DW
     }catch(...) {
         // Keep the C++ object/events alive for callers already using them.
         // Closing control revokes every family and restores physical input.
-        if(c.driver.value!=INVALID_HANDLE_VALUE){CloseHandle(c.driver.value);c.driver.value=INVALID_HANDLE_VALUE;}
+        c.Abort();
         throw;
     }
 }
@@ -1564,7 +1592,7 @@ Context_Info Get_Context() {
     result.active=true;
     try{result.status=Get_Status(&context);result.active=result.status.active_mask!=0;}
     catch(const std::system_error& e){result.status_error=static_cast<DWORD>(e.code().value());}
-    try{result.capabilities=Capabilities(context.driver.value);}
+    try{result.capabilities=context.WithDriver(Capabilities);}
     catch(const std::system_error& e){result.capabilities_error=static_cast<DWORD>(e.code().value());}
     try{result.trial=Get_Trial_Status();}
     catch(const std::system_error& e){result.trial_error=static_cast<DWORD>(e.code().value());}
@@ -1592,7 +1620,7 @@ template<class T> void SelectedRead(Context& context,std::vector<T>& out,std::ve
     out.reserve(capacity);if(scratch.size()<capacity)scratch.resize(capacity);
     const IC_GET_SELECT request{{IC_VERSION,0},device,consume?0u:IC_GET_PEEK};
     DWORD bytes=0;
-    try {bytes=Io(context.driver.value,code,&request,sizeof(request),scratch.data(),static_cast<DWORD>(capacity*sizeof(Wire<T>)));}
+    try {bytes=context.Request(code,&request,sizeof(request),scratch.data(),static_cast<DWORD>(capacity*sizeof(Wire<T>)));}
     catch(const std::system_error& e) {
         const auto error=e.code().value();
         if(context.selectedReadSupport<0 && (error==ERROR_INVALID_PARAMETER || error==ERROR_INVALID_FUNCTION || error==ERROR_NOT_SUPPORTED)) {
@@ -1803,7 +1831,7 @@ Device_Details PublicDetails(const Device& device,const IC_DEVICE_QUERY_RESULT& 
 Descriptor_Result IdentifyDescriptor(Automatic_State& state,Context& context,const std::string& token) {
     Descriptor_Result result;const auto device=ResolveToken(state,context,token);result.device=device;
     if(result.device.token.empty()){result.error=ERROR_NOT_FOUND;return result;}
-    try{result.details=PublicDetails(device,DeviceDetails(context.driver.value,device.type,device.source,false,IC_DEVICE_QUERY_VERSION));}
+    try{result.details=PublicDetails(device,context.WithDriver([&](HANDLE handle){return DeviceDetails(handle,device.type,device.source,false,IC_DEVICE_QUERY_VERSION);}));}
     catch(const std::system_error& e){result.details_error=static_cast<DWORD>(e.code().value());}
     return result;
 }
@@ -1812,13 +1840,14 @@ Device_Details Get_Device_Details(const std::string& token) {
     if(token.empty())Fail("Device token must not be empty",ERROR_INVALID_PARAMETER);
     Detail::Automatic_Lease lease;auto& state=lease.state;
     const auto device=Detail::ExistingDevice(state,token);
-    return Detail::PublicDetails(device,DeviceDetails(state.capture.Get().driver.value,device.type,device.source,false,IC_DEVICE_QUERY_VERSION));
+    const auto raw=state.capture.Get().WithDriver([&](HANDLE handle){return DeviceDetails(handle,device.type,device.source,false,IC_DEVICE_QUERY_VERSION);});
+    return Detail::PublicDetails(device,raw);
 }
 Device_Availability Get_Device_Availability(const std::string& token) {
     if(token.empty())Fail("Device token must not be empty",ERROR_INVALID_PARAMETER);
     Detail::Automatic_Lease lease;auto& state=lease.state;
     const auto device=Detail::ExistingDevice(state,token);
-    const auto native=Availability(state.capture.Get().driver.value,device.type,device.source,false);
+    const auto native=state.capture.Get().WithDriver([&](HANDLE handle){return Availability(handle,device.type,device.source,false);});
     Device_Availability result;result.details=Detail::PublicDetails(device,native.details);
     result.state=native.state;result.reasons=native.reasons;result.reported_by_driver=native.reported_by_driver;
     return result;
@@ -1836,7 +1865,7 @@ Descriptor_Result Get_descriptor(const std::string& token) {
         case IC_TYPE_CONTROLLER_GIP: {
             result.format=Descriptor_Format::Gip_Metadata;result.data.resize(4096);
             const IC_GET request{IC_VERSION,result.device.id};
-            const auto bytes=Io(context.driver.value,IOCTL_IC_GIP_DESCRIPTOR,&request,sizeof(request),result.data.data(),static_cast<DWORD>(result.data.size()));
+            const auto bytes=context.Request(IOCTL_IC_GIP_DESCRIPTOR,&request,sizeof(request),result.data.data(),static_cast<DWORD>(result.data.size()));
             if(!bytes || bytes>result.data.size())Fail("Invalid GIP metadata response",ERROR_INVALID_DATA);
             result.data.resize(bytes);break;
         }

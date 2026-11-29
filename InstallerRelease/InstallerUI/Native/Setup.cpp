@@ -17,6 +17,16 @@ namespace Interceptor {Init_Result Restore_Controller_Hid_Filters();}
 namespace {
 void Check(BOOL ok,const char* operation) { if(!ok)throw std::system_error(static_cast<int>(GetLastError()),std::system_category(),operation); }
 struct Devices { HDEVINFO value;~Devices(){if(value!=INVALID_HANDLE_VALUE)SetupDiDestroyDeviceInfoList(value);} };
+bool HasForeignInputOwner(HDEVINFO set,SP_DEVINFO_DATA& device,const wchar_t* service) {
+    constexpr wchar_t foreignMapper[]=L"Interceptor";
+    constexpr wchar_t foreignClassFilter[]=L"InterceptorReadClass";
+    if(!_wcsicmp(service,foreignMapper))return true;
+    for(const auto property:{SPDRP_UPPERFILTERS,SPDRP_LOWERFILTERS}) {
+        const auto filters=SetupHealth::Strings(set,device,property);
+        if(SetupHealth::Has(filters,foreignMapper) || SetupHealth::Has(filters,foreignClassFilter))return true;
+    }
+    return false;
+}
 struct Target { std::wstring instance,hardware,inf,service;bool mouse,filtered; };
 bool HasInputFilter(HDEVINFO set,SP_DEVINFO_DATA& device) {
     return SetupHealth::Has(SetupHealth::Strings(set,device,SPDRP_UPPERFILTERS),IC_SDK_SERVICE);
@@ -50,6 +60,7 @@ bool RecheckMapper(HDEVINFO set,SP_DEVINFO_DATA& device,const Target& target,boo
     Check(SetupDiGetDeviceRegistryPropertyW(set,&device,SPDRP_SERVICE,&type,reinterpret_cast<BYTE*>(service),sizeof(service)-sizeof(wchar_t),nullptr),"Recheck mapper service");
     if(type!=REG_SZ)throw std::system_error(ERROR_INVALID_DATA,std::system_category(),"Invalid mapper service property");
     if(_wcsicmp(service,target.service.c_str()))return false;
+    if(!restore && HasForeignInputOwner(set,device,service))return false;
     if(target.filtered!=HasInputFilter(set,device))return false;
     const bool ours=!_wcsicmp(service,IC_SDK_SERVICE);
     return restore?(ours || target.filtered):(!onlyNew || !ours);
@@ -170,7 +181,8 @@ int BindInputMapper(const wchar_t* instance,const wchar_t* fromService,const wch
         const auto inf=Interceptor::SetupDetail::InstalledMapperProperty(set.value,device,L"InfPath");
         return service.size()==1 && !_wcsicmp(service.front().c_str(),fromService) &&
             !hardware.empty() && !_wcsnicmp(hardware.front().c_str(),L"HID\\",4) &&
-            !_wcsicmp(inf.c_str(),fromInf);
+            !_wcsicmp(inf.c_str(),fromInf) &&
+            (!intercept || !HasForeignInputOwner(set.value,device,service.front().c_str()));
     };
     if(!stillCurrent())return ERROR_RETRY;
     if(intercept){
@@ -197,7 +209,8 @@ int InstallDriver(const wchar_t* directory,bool restore,bool onlyNew,const wchar
             if(!SetupDiGetDeviceRegistryPropertyW(devices.value,&data,SPDRP_HARDWAREID,&type,reinterpret_cast<BYTE*>(hardware),sizeof(hardware)-2*sizeof(wchar_t),nullptr))continue;
             if(_wcsnicmp(hardware,L"HID\\",4))continue;
             if(!SetupDiGetDeviceRegistryPropertyW(devices.value,&data,SPDRP_SERVICE,&type,reinterpret_cast<BYTE*>(service),sizeof(service)-sizeof(wchar_t),nullptr))continue;
-            if(!restore && !_wcsicmp(service,L"InterceptorKeyboardMouseReleaseRelease"))throw std::system_error(ERROR_ALREADY_EXISTS,std::system_category(),"Original Interceptor owns this device; uninstall it before installing this split product");
+            if(!restore && HasForeignInputOwner(devices.value,data,service))
+                throw std::system_error(ERROR_ALREADY_EXISTS,std::system_category(),"Another Interceptor edition owns this input device");
             const bool legacy=!_wcsicmp(service,IC_SDK_SERVICE);
             const bool filtered=HasInputFilter(devices.value,data);
             if(onlyNew && legacy)continue;
