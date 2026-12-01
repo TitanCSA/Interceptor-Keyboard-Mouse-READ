@@ -2,7 +2,7 @@
 #include <Windows.h>
 #include <stdint.h>
 #include <stddef.h>
-#include "Interceptor/NativeReadOutput.h"
+#include "InterceptorRead.h"
 
 #ifdef VIEWER_BRIDGE_EXPORTS
 #define VIEWER_API extern "C" __declspec(dllexport)

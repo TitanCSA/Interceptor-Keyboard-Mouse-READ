@@ -1,6 +1,8 @@
 #pragma once
 
-#include "Interceptor/NativeReadOutput.h"
+#include <system_error>
+#include <algorithm>
+#include "InterceptorRead.h"
 #include <iostream>
 
 namespace ReadExample {

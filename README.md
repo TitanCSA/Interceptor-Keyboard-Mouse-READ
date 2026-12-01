@@ -6,7 +6,7 @@ Interceptor Keyboard Mouse READ is a Microsoft-signed Windows x64 kernel filter 
 
 ## First steps
 
-1. Download and extract the [demo ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r2) on **Windows 10 or Windows 11 x64**.
+1. Download and extract the [demo ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r3) on **Windows 10 or Windows 11 x64**.
 2. Run `InterceptorSetup.exe` as administrator and choose **Yes** to install. Restart Windows if setup asks.
 3. Run `InterceptorExampleUI.exe` as administrator, then press a key or move the mouse. The viewer displays and forwards the input. Click **Stop** before running another example.
 
@@ -16,8 +16,8 @@ If another Interceptor mapper is installed, uninstall it with its own installer 
 
 | Edition | Version | Contents |
 | --- | --- | --- |
-| [Demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r2) | 1.0.11.26 | Graphical and console installers, a graphical input viewer, seven console examples and the C++ SDK. |
-| [Standalone demo SDK](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) | 1.0.11.26 | C++ headers and buildable example for an installed demo driver. |
+| [Demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r3) | 1.0.11.26 | Graphical and console installers, a graphical input viewer, seven console examples and the C++ SDK. |
+| [Standalone demo SDK](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) | 1.0.11.26 | Two C++ SDK files and buildable examples for an installed demo driver. |
 | [Commercial company ZIP](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat) | 1.0.10.21 | Graphical and console installers, the activation utility, and the matching C++ SDK with `Verification(key)`. Delivered after purchase. |
 
 Both distribution ZIPs include the Microsoft-signed driver and catalog. The demo allows one hour from the first successful capture in each Windows kernel boot. All applications using the demo share that allowance. When the allowance expires, capture releases and physical input passes through to Windows. Use **Restart** to begin a new kernel boot.
@@ -38,13 +38,13 @@ Exit code `0` means the operation completed. Exit code `3010` requests a Windows
 Run `InterceptorActivation.exe` from the company ZIP and enter the key for this edition. An application can also activate the installed driver through the company SDK:
 
 ```cpp
-#include "Interceptor/NativeReadOutput.h"
+#include "InterceptorRead.h"
 
 // Call this before Receive, Send or ListDevices.
 const auto result = InterceptorRead::Verification(key);
 ```
 
-Check `result` before opening capture. A failed result includes `stage`, `reason`, `error` and `message`. Activation lasts until the driver reloads or Windows restarts. If building your own application, compile `SDK/Interceptor/NativeReadVerification.cpp` once and link `winhttp.lib`. The company ZIP includes a CMake project that sets this up.
+Check `result` before opening capture. A failed result includes `stage`, `reason`, `error` and `message`. Activation lasts until the driver reloads or Windows restarts. If building your own application, compile `InterceptorRead/InterceptorRead.cpp` once and link `winhttp.lib`. The company ZIP includes a CMake project that sets this up.
 
 ## How it works
 
@@ -55,17 +55,18 @@ The filter processes completed reads from the Windows keyboard and mouse class s
 3. The application can leave the packet unchanged, edit it, assign a compatible destination, or drop it by omitting the call to `Send`.
 4. Each call to `Send` queues one packet for the selected endpoint. The call accepts a packet received earlier or one built by the application. Successful completion means the driver accepted the packet into the destination queue.
 
-The capture queue holds up to **16,384 inputs**. When it fills, excess new inputs pass through to Windows and `Receive` reports `ERROR_MORE_DATA`. Call `Receive` again to drain the retained entries. Closing the application releases capture and restores passthrough.
+The capture queue holds up to **16,384 inputs**. When it fills, excess new inputs pass through to Windows and `Receive` reports `ERROR_MORE_DATA`. Call `Receive` again to drain the retained entries. Call `Close()` to release capture and restore passthrough while the application continues running. Exiting the application also releases capture.
 
 ## C++ SDK
 
-Use the `SDK` folder supplied with your edition. Add it to the include path of a Windows x64 C++17 project and include `Interceptor/NativeReadOutput.h`. The public headers in this repository target the demo.
+Use the two files in [InterceptorRead](InterceptorRead). In your Windows x64 C++17 project, add `InterceptorRead.cpp` once and include `InterceptorRead.h`. Use the pair shipped with your edition.
 
 | Function | What it does |
 | --- | --- |
 | `Receive(timeout = INFINITE)` | Returns a `std::vector<Input>`. The timeout is in milliseconds. Use `0` to poll. An expired wait returns an empty vector. |
 | `Send(const Input& input)` | Queues one input for the endpoint identified by `input.DeviceID`. |
 | `ListDevices()` | Returns a `std::vector<DeviceId>` containing the keyboard and mouse endpoints the driver has observed. |
+| `Close()` | Releases capture and lets Windows receive physical input normally. A pending `Receive` reports `ERROR_OPERATION_ABORTED`. |
 | `Verification(const std::string& key)` | Authorizes the commercial driver before capture and returns a structured result. Included in the company SDK. |
 
 The capture functions report Windows errors through `std::system_error`. The [online API reference](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) includes signatures and a buildable example.
@@ -81,7 +82,7 @@ For same-device forwarding, keep the input's original ID. To redirect an input, 
 This example turns F1 into F2 for ordinary keyboard scan-code reports. It forwards both press and release transitions and passes all other inputs through unchanged.
 
 ```cpp
-#include "Interceptor/NativeReadOutput.h"
+#include "InterceptorRead.h"
 #include <iostream>
 
 int main() {
@@ -113,7 +114,7 @@ The [seven console examples](Examples/Console) cover swapping H and J, typing he
 
 ## Build from source
 
-Use Visual Studio 2022 C++ tools and CMake 3.20 or newer. From the repository root, build the [demo SDK example](ReadExample.cpp):
+Use Visual Studio 2022 C++ tools and CMake 3.20 or newer. From the repository root, build the [demo SDK examples](Examples/Console):
 
 ```powershell
 cmake -S . -B build -A x64

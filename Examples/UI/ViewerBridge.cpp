@@ -1,3 +1,4 @@
+#include <system_error>
 #include "ViewerDecoder.h"
 #include "PublicationCadence.h"
 #include <algorithm>
@@ -49,8 +50,8 @@ auto Find(std::vector<Device>& devices, const DeviceId& id) {
     return std::find_if(devices.begin(), devices.end(), [&](const Device& device) { return device.id == id; });
 }
 
-bool Refresh(detail::QueueConnection& connection, uint8_t mask, std::vector<Device>& devices) {
-    const auto ids = detail::ListDevices(connection);
+bool Refresh(uint8_t mask, std::vector<Device>& devices) {
+    const auto ids = ListDevices();
     const auto visible = [mask](const DeviceId& id) { return (mask & static_cast<uint32_t>(id.type)) != 0; };
     const auto oldSize = devices.size();
     devices.erase(std::remove_if(devices.begin(), devices.end(), [&](const Device& device) {
@@ -85,7 +86,7 @@ void Publish(const std::vector<Device>& devices, uint64_t received, uint64_t for
 
 void Run(uint8_t mask) noexcept {
     try {
-        detail::QueueConnection connection;
+        ListDevices();
         std::vector<Device> devices;
         Viewer::PublicationCadence cadence;
         uint64_t received = 0, forwarded = 0, refresh = 0, sequence = 0;
@@ -93,12 +94,12 @@ void Run(uint8_t mask) noexcept {
         while (WaitForSingleObject(stopEvent, 0) != WAIT_OBJECT_0) {
             const auto time = GetTickCount64();
             if (time >= refresh) {
-                if (Refresh(connection, mask, devices)) cadence.Changed();
+                if (Refresh(mask, devices)) cadence.Changed();
                 refresh = time + 250;
             }
             std::vector<Input> inputs;
             try {
-                inputs = detail::Receive(connection, (std::min)(DWORD{50}, static_cast<DWORD>(cadence.Wait(time))));
+                inputs = Receive( (std::min)(DWORD{50}, static_cast<DWORD>(cadence.Wait(time))));
             } catch (const std::system_error& error) {
                 if (error.code().value() == ERROR_MORE_DATA) continue;
                 throw;
@@ -107,7 +108,7 @@ void Run(uint8_t mask) noexcept {
             for (const auto& input : inputs) {
                 ++received;
                 try {
-                    detail::Send(connection, input);
+                    Send(input);
                     ++forwarded;
                 } catch (const std::system_error& error) {
                     if (error.code().value() != ERROR_DEVICE_NOT_CONNECTED) throw;
@@ -117,7 +118,7 @@ void Run(uint8_t mask) noexcept {
                 const bool newDevice = std::any_of(inputs.begin(), inputs.end(), [&](const Input& input) {
                     return (mask & static_cast<uint32_t>(input.DeviceID.type)) && Find(devices, input.DeviceID) == devices.end();
                 });
-                if (newDevice && Refresh(connection, mask, devices)) cadence.Changed();
+                if (newDevice && Refresh(mask, devices)) cadence.Changed();
                 for (const auto& input : inputs) {
                     auto source = Find(devices, input.DeviceID);
                     if (source != devices.end()) Viewer::UpdateState(input, ++sequence, source->state);
@@ -136,11 +137,13 @@ void Run(uint8_t mask) noexcept {
                             error == 7054 ? ViewerActivationRequired : ViewerError;
         Status(status, error);
     }
+    try { InterceptorRead::Close(); }
+    catch (...) { Status(ViewerError, ExceptionCode()); }
 }
 }
 
 DWORD __cdecl Viewer_Start(uint8_t mask,uint8_t controllers,HANDLE event) noexcept {
-    if(!mask||(mask&~IC_NATIVE_READ_BOTH)||controllers||!event||event==INVALID_HANDLE_VALUE)
+    if(!mask||(mask&~3u)||controllers||!event||event==INVALID_HANDLE_VALUE)
         return ERROR_INVALID_PARAMETER;
     try{
         std::lock_guard<std::mutex> lifecycle(lifecycleLock);

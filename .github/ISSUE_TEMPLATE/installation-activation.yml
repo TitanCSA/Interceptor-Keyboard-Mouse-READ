@@ -1,0 +1,16 @@
+name: Installation or activation issue
+description: Report a Keyboard Mouse READ installation or commercial activation issue
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Windows build, READ edition and version
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Steps and error message
+      description: Include the setup exit code or activation stage if available. Remove license keys from logs.
+    validations:
+      required: true

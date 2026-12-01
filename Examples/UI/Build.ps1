@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$BridgePath,[string]$OutputDirectory,[string]$IntermediateDirectory)
+param([Parameter(Mandatory=$true)][string]$BridgePath,[string]$OutputDirectory,[string]$IntermediateDirectory,[version]$Version)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $source=$PSScriptRoot
@@ -32,7 +32,17 @@ foreach($name in @('mscorlib.dll','System.dll','System.Core.dll','System.Xaml.dl
     if(!(Test-Path -LiteralPath $path)){throw "Missing reference: $name"}
     $arguments+=('/reference:'+$path)
 }
-$arguments+=@(Get-ChildItem -LiteralPath $source -Filter '*.cs' -File | ForEach-Object FullName)
+$files=@(Get-ChildItem -LiteralPath $source -Filter '*.cs' -File)
+if($Version){
+    if($Version.Revision -lt 0){throw 'Use a four-part viewer version.'}
+    $assembly=Join-Path $build 'AssemblyInfo.cs'
+    $text=[IO.File]::ReadAllText((Join-Path $source 'AssemblyInfo.cs'))
+    $text=[regex]::Replace($text,'(?<=Assembly(?:File)?Version\(")[0-9.]+',$Version.ToString())
+    [IO.File]::WriteAllText($assembly,$text)
+    $arguments+=$assembly
+    $files=@($files | Where-Object Name -ne 'AssemblyInfo.cs')
+}
+$arguments+=@($files | ForEach-Object FullName)
 & $compiler @arguments
 if($LASTEXITCODE){throw 'Example UI compile failed.'}
 $manifest=[ordered]@{builtAt=(Get-Date).ToString('o');framework='Microsoft .NET Framework 4.6';architecture='x64';bridgeSha256=(Get-FileHash -LiteralPath $bridge -Algorithm SHA256).Hash;exeSha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash;sourceHashes=[ordered]@{}}

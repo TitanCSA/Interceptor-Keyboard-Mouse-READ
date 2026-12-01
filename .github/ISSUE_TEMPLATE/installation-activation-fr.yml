@@ -1,0 +1,16 @@
+name: Installation ou activation
+description: Signaler un probleme d'installation ou d'activation de Keyboard Mouse READ
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Build Windows, edition et version READ
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Etapes et message d'erreur
+      description: Indiquer le code de l'installateur ou l'etape d'activation. Masquer les cles de licence.
+    validations:
+      required: true

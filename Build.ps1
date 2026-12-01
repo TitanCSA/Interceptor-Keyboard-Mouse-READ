@@ -11,7 +11,7 @@ if($Target -in 'All','Native','ExamplesConsole','ExamplesUI'){
  $arguments=@('--build',$build,'--config','Release','--parallel')
  if($Target -eq 'ExamplesConsole'){
   $names=@(Get-ChildItem "$root\Examples\Console" -Filter '*.cpp' -File | Select-Object -ExpandProperty BaseName)
-  $arguments+=@('--target')+$names+@('ReadExample')
+  $arguments+=@('--target')+$names
  }elseif($Target -eq 'ExamplesUI'){
   $arguments+=@('--target','InterceptorViewerBridge')
  }
@@ -28,4 +28,4 @@ if($Target -in 'All','InstallerUI','InstallerConsole'){
  & "$root\Installer\Build.ps1" -OutputDirectory $output -Target $mode
  Write-Host "Installers: $output"
 }
-if($Target -eq 'SDK'){Write-Host "Header-only demo READ SDK: $root\SDK"}
+if($Target -eq 'SDK'){Write-Host "Demo READ SDK: $root\InterceptorRead\InterceptorRead.h and InterceptorRead.cpp"}
