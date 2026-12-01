@@ -1,49 +1,19 @@
-#include "Interceptor.h"
+#include "Interceptor/NativeReadOutput.h"
 #include <iostream>
-#include <system_error>
-using namespace Interceptor;
 
 int main() try {
-    std::cout
-        << "Minimal example: capture inputs, change H to J, then forward them.\n"
-           "Run one example at a time as administrator. Close this window or press Ctrl+C to stop.\n"
-        << std::flush;
-    // Check installation and initialize supported devices before capturing.
-    Get_Status();
-    const auto init = Init_AllDevices();
-    if (!init.ready) {
-        std::cerr << "Initialization failed. Error: " << init.error
-                  << ". Restart required: " << init.reboot_required << "\n";
-        return 1;
-    }
-    DWORD consoleMode = 0; // Console only: prevent text selection from blocking console writes.
-    if (GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &consoleMode)) {
-        SetConsoleMode(GetStdHandle(STD_INPUT_HANDLE),
-                       (consoleMode | ENABLE_EXTENDED_FLAGS) & ~ENABLE_QUICK_EDIT_MODE);
-    }
+    using namespace InterceptorRead;
+    std::cout << "Remap H to J. Close the process to release capture.\n";
     for (;;) {
-        // Receive: wait for input without polling.
-        auto inputs = Get_Input_With_Timeout(INFINITE);
-        for (auto& input : inputs) {
-            if (auto* key = input.Get<Keyboard_Input>()) {
-                if (!(key->stroke.flags & (KeyE0 | KeyE1)) && key->stroke.make_code == 0x23) {
-                    key->stroke.make_code =
-                        0x24; // H -> J; preserve the press/release flag and device.
-                }
+        for (auto input : Receive()) {
+            if (input.DeviceID.type == DeviceType::Keyboard) {
+                auto& key = input.packet.keyboard;
+                if (key.make_code == 0x23 && !(key.flags & 0x0006)) key.make_code = 0x24;
             }
-        }
-        // Forward: send all unblocked inputs, including other device types.
-        const auto sent = Send_Input(inputs);
-        if (!sent) {
-            throw std::system_error(sent.error, std::system_category(), "Send_Input");
+            Send(input);
         }
     }
 } catch (const std::system_error& error) {
-    std::cerr
-        << "Driver error: " << error.code().value()
-        << ". Install this edition with InterceptorSetup.exe, restart if requested, and run as administrator.\n";
-    return 1;
-} catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
     return 1;
 }

@@ -28,8 +28,7 @@ namespace InterceptorViewer {
     if(args.Length==2&&args[0]=="--self-test"){SelfTest(args[1]);return 0;}
     if(args.Length==2&&args[0]=="--render-tests"){RenderTests(args[1]);return 0;}
     if(args.Length==2&&args[0]=="--lifecycle-test")return LifecycleTests(args[1]);
-    if(args.Length==2&&args[0]=="--native-lifecycle-test")return LifecycleTests(args[1],true);
-    int observe=SupportedKinds[0];if(args.Length==2&&args[0]=="--observe"){observe=int.Parse(args[1],CultureInfo.InvariantCulture);if(!SupportedKinds.Contains(observe))throw new ArgumentException("Invalid device type.");}else if(args.Length!=0)throw new ArgumentException("Arguments: --self-test JSON, --render-tests directory, --observe type(0..5).");
+    int observe=SupportedKinds[0];if(args.Length==2&&args[0]=="--observe"){observe=int.Parse(args[1],CultureInfo.InvariantCulture);if(!SupportedKinds.Contains(observe))throw new ArgumentException("Invalid device type.");}else if(args.Length!=0)throw new ArgumentException("Arguments: --self-test JSON, --render-tests directory, --observe type(0..1).");
     // Normal launches elevate immediately. Offline tests above never request
     // elevation, install a driver or start observation.
     if(!Administrator){
@@ -38,7 +37,7 @@ namespace InterceptorViewer {
     }
     var application=new Application();using(var dashboard=new Dashboard(false)){dashboard.ObserveOnLoad(observe);application.Run(dashboard.Window);}return 0;
    }catch(Exception e){
-    try{if(args.Length==2&&(args[0]=="--self-test"||args[0]=="--lifecycle-test"||args[0]=="--native-lifecycle-test"))Json(args[1],new{passed=false,error=e.ToString()});else if(args.Length==2&&args[0]=="--render-tests"){Directory.CreateDirectory(args[1]);Json(Path.Combine(args[1],"render-results.json"),new{passed=false,error=e.ToString()});}else MessageBox.Show(e.Message,"Interceptor Keyboard / Mouse · graphical example",MessageBoxButton.OK,MessageBoxImage.Error);}catch{}return 1;
+    try{if(args.Length==2&&(args[0]=="--self-test"||args[0]=="--lifecycle-test"))Json(args[1],new{passed=false,error=e.ToString()});else if(args.Length==2&&args[0]=="--render-tests"){Directory.CreateDirectory(args[1]);Json(Path.Combine(args[1],"render-results.json"),new{passed=false,error=e.ToString()});}else MessageBox.Show(e.Message,"Interceptor Keyboard Mouse READ · graphical example",MessageBoxButton.OK,MessageBoxImage.Error);}catch{}return 1;
    }
   }
   static void Check(bool condition,string message){if(!condition)throw new InvalidDataException(message);}
@@ -76,7 +75,7 @@ namespace InterceptorViewer {
    }
    Json(Path.Combine(directory,"render-results.json"),new{passed=true,simulated=true,files=SupportedKinds.Select(i=>names[i]).ToArray(),width=1200,height=800,captureStarted=false});
   }
-  static int LifecycleTests(string output,bool native=false){
+  static int LifecycleTests(string output){
    // This mode captures actual fixture devices. It is never part of host build
    // self-tests and requires an explicit opt-in inside a Hyper-V guest.
    Check(Administrator,"Lifecycle tests require an administrator account in the VM.");
@@ -85,7 +84,7 @@ namespace InterceptorViewer {
     Check(bios!=null&&string.Equals(Convert.ToString(bios.GetValue("SystemProductName")),"Virtual Machine",StringComparison.OrdinalIgnoreCase),"Lifecycle tests are restricted to the Hyper-V VM.");
    var application=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};var phases=new List<string>();int code=1;
    application.Dispatcher.BeginInvoke(new Action(async()=>{
-    try{await Dashboard.TestLifecycle(phases,native);code=0;Json(output,new{passed=true,phases=phases,captureStarted=true,installedDriver=false,rebootRequested=false,nativeFamilies=native,scope="Real WPF Dispatcher, tab selection and native bridge; fixture capture, tracked stop, owner reacquisition and close during pending transition. Native mode additionally requires input and forwarding in HID, XUSB, XInputHID and GIP tabs. Read failure is deliberately injected at the managed error handler."});}
+    try{await Dashboard.TestLifecycle(phases);code=0;Json(output,new{passed=true,phases=phases,captureStarted=true,installedDriver=false,rebootRequested=false,scope="Real WPF Dispatcher, tab selection and native bridge; fixture capture, tracked stop, owner reacquisition and close during pending transition. Read failure is deliberately injected at the managed error handler."});}
     catch(Exception error){try{Json(output,new{passed=false,phases=phases,error=error.ToString()});}catch{}}
     finally{application.Shutdown(code);}
    }));
@@ -101,7 +100,7 @@ namespace InterceptorViewer {
   Task lifecycle=Task.FromResult(0);bool restartPromptShown;
   sealed class Choice {public uint Type,Id,Token;public string Label;public override string ToString(){return Label;}}
   public Dashboard(bool preview,bool suppressRestartPrompt=false){
-   this.preview=preview;this.suppressRestartPrompt=suppressRestartPrompt;Window=new Window{Title="Interceptor Keyboard / Mouse · Input viewer",Width=1220,Height=850,MinWidth=900,MinHeight=690,Background=Palette.Soft,FontFamily=new FontFamily("Segoe UI"),WindowStartupLocation=WindowStartupLocation.CenterScreen};
+   this.preview=preview;this.suppressRestartPrompt=suppressRestartPrompt;Window=new Window{Title="Interceptor Keyboard Mouse READ · Input viewer",Width=1220,Height=850,MinWidth=900,MinHeight=690,Background=Palette.Soft,FontFamily=new FontFamily("Segoe UI"),WindowStartupLocation=WindowStartupLocation.CenterScreen};
    Window.Resources.Add(typeof(Button),ButtonStyle());Window.Resources.Add(typeof(TabItem),TabStyle());
    Root=new Grid{Background=Palette.Soft,Margin=new Thickness(0)};Root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});Root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});Root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});Root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});Window.Content=Root;
    var heading=new Grid{Margin=new Thickness(28,24,28,17)};heading.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});heading.ColumnDefinitions.Add(new ColumnDefinition());heading.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
@@ -120,7 +119,7 @@ namespace InterceptorViewer {
    layout.Items.Add("AZERTY · ISO");layout.Items.Add("QWERTY · ISO");layout.SelectedIndex=0;layout.Margin=new Thickness(12,0,0,0);layout.SelectionChanged+=(s,e)=>{drawing.Azerty=layout.SelectedIndex==0;drawing.InvalidateVisual();};Grid.SetColumn(layout,1);chooser.Children.Add(layout);Grid.SetRow(chooser,2);body.Children.Add(chooser);
    drawing.MinHeight=300;Grid.SetRow(drawing,3);body.Children.Add(drawing);
    var info=new Grid{Margin=new Thickness(0,8,0,0)};info.ColumnDefinitions.Add(new ColumnDefinition());info.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});deviceDetail.TextWrapping=TextWrapping.Wrap;deviceDetail.Foreground=Palette.Muted;deviceDetail.FontSize=12;deviceDetail.Margin=new Thickness(0,0,14,0);info.Children.Add(deviceDetail);count.Text="0 inputs";count.FontWeight=FontWeights.SemiBold;count.FontSize=14;count.Foreground=Palette.Blue;Grid.SetColumn(count,1);info.Children.Add(count);Grid.SetRow(info,4);body.Children.Add(info);
-   notice.Text="No remapping. Keys and buttons remain usable. Recovery: physical Ctrl+Alt+Del.";notice.Foreground=Palette.Muted;notice.FontSize=12;notice.TextWrapping=TextWrapping.Wrap;notice.Margin=new Thickness(30,14,30,19);Grid.SetRow(notice,3);Root.Children.Add(notice);
+   notice.Text="No remapping. Keys and buttons remain usable. Use Stop to release READ capture.";notice.Foreground=Palette.Muted;notice.FontSize=12;notice.TextWrapping=TextWrapping.Wrap;notice.Margin=new Thickness(30,14,30,19);Grid.SetRow(notice,3);Root.Children.Add(notice);
    tabs.SelectionChanged+=async(s,e)=>{if(e.Source==tabs&&!changing)await ChangeTab();};controllerTabs.SelectionChanged+=async(s,e)=>{if(e.Source==controllerTabs&&!changing)await ChangeTab();};
    refresh.Interval=TimeSpan.FromMilliseconds(33);refresh.Tick+=(s,e)=>{refresh.Stop();Interlocked.Exchange(ref uiScheduled,0);if(!closed)ReadSnapshot();};
    Window.Closing+=async(s,e)=>{
@@ -234,7 +233,7 @@ namespace InterceptorViewer {
    dialog.ShowDialog();
   }
   void ResetChoices(){changing=true;devices.Items.Clear();devices.Items.Add(new Choice{Label=Kind==0?"All keyboards":Kind==1?"All mouse devices":"Last active controller"});devices.SelectedIndex=0;changing=false;}
-  void UpdateChoices(){var old=devices.SelectedItem as Choice;ResetChoices();changing=true;foreach(var item in snapshotDevices){string name=string.IsNullOrWhiteSpace(item.Info.Name)?"Device":item.Info.Name;var choice=new Choice{Type=item.Info.Type,Id=item.Info.Id,Token=item.Info.Token,Label="#"+item.Info.Id+" · "+name+" · "+item.Info.Vid.ToString("X4")+":"+item.Info.Pid.ToString("X4")};devices.Items.Add(choice);if(old!=null&&old.Id==choice.Id&&old.Type==choice.Type&&old.Token==choice.Token)devices.SelectedItem=choice;}changing=false;}
+  void UpdateChoices(){var old=devices.SelectedItem as Choice;ResetChoices();changing=true;foreach(var item in snapshotDevices){string name=string.IsNullOrWhiteSpace(item.Info.Name)?"Device":item.Info.Name;var choice=new Choice{Type=item.Info.Type,Id=item.Info.Id,Token=item.Info.Token,Label="#"+item.Info.Id+" · "+name};devices.Items.Add(choice);if(old!=null&&old.Id==choice.Id&&old.Type==choice.Type&&old.Token==choice.Token)devices.SelectedItem=choice;}changing=false;}
   public static DeviceState Aggregate(DeviceState[] states,int kind){
    var result=DeviceState.Empty();if(states.Length==0)return result;
    var latest=states.OrderByDescending(x=>x.Sequence).First();if(kind>=2)return latest;
@@ -245,9 +244,9 @@ namespace InterceptorViewer {
    var selected=devices.SelectedItem as Choice;var available=snapshotDevices;
    if(selected!=null&&selected.Id!=0)available=snapshotDevices.Where(x=>x.Info.Id==selected.Id&&x.Info.Type==selected.Type&&x.Info.Token==selected.Token).ToArray();
    var value=Aggregate(available,Kind);drawing.Update(value);count.Text=header.Received.ToString("N0",CultureInfo.CurrentCulture)+" inputs · "+header.Forwarded.ToString("N0",CultureInfo.CurrentCulture)+" forwarded";
-   deviceDetail.Text=available.Length==0?"No state received yet.":(selected!=null&&selected.Id!=0?"ID "+value.Info.Id:"Devices: "+available.Length)+" · last ID "+value.Info.Id+" · VID "+value.Info.Vid.ToString("X4")+" / PID "+value.Info.Pid.ToString("X4")+" · sequence "+value.Sequence;
+   deviceDetail.Text=available.Length==0?"No state received yet.":(selected!=null&&selected.Id!=0?"ID "+value.Info.Id:"Devices: "+available.Length)+" · last ID "+value.Info.Id+" · unit "+value.Info.Token+" · sequence "+value.Sequence;
    if((value.Flags&6)!=0)deviceDetail.Text+="\nThe report is forwarded, but its format cannot be fully decoded ("+value.DecodeError+").";else if((value.Flags&64)!=0)deviceDetail.Text+="\nPartial display: some HID fields do not map to standard controls.";
-   notice.Text=Kind>=3?"Native transport: profile verified by the loaded driver. Unrecognized devices or extensions remain unsupported.":Kind==2?"HID: numbered buttons and axes declared by the device. Physical layouts may vary.":"No remapping. Keys and buttons remain usable. Recovery: physical Ctrl+Alt+Del.";
+   notice.Text=Kind>=3?"Native transport: profile verified by the loaded driver. Unrecognized devices or extensions remain unsupported.":Kind==2?"HID: numbered buttons and axes declared by the device. Physical layouts may vary.":"No remapping. Keys and buttons remain usable. Use Stop to release READ capture.";
   }
   public void ObserveOnLoad(int kind){SelectKind(kind);Window.Loaded+=async(s,e)=>await Start();}
   public void SetPreview(int kind){
@@ -259,24 +258,18 @@ namespace InterceptorViewer {
   static void TestCheck(bool condition,string description){if(!condition)throw new InvalidDataException(description);}
   async Task TestRunning(){
    var deadline=Stopwatch.StartNew();
-   while((header.Status==1||header.Status==8)&&deadline.ElapsedMilliseconds<35000){await Task.Delay(10);ReadSnapshot();}
-   TestCheck(header.Status==2&&snapshotDevices.Length>0,"Live capture unavailable: status="+header.Status+", error="+header.Error+". Check fixtures and associations; no restart should be pending.");
+   while((header.Status==1||header.Status==3||header.Status==8||(header.Status==2&&(!snapshotDevices.Any(x=>x.InputCount>0)||header.Received==0||header.Forwarded!=header.Received)))&&deadline.ElapsedMilliseconds<15000){await Task.Delay(10);ReadSnapshot();}
+   TestCheck(header.Status==2&&snapshotDevices.Any(x=>x.InputCount>0)&&header.Received>0&&header.Forwarded==header.Received,"Live capture unavailable: status="+header.Status+", error="+header.Error+", received="+header.Received+", forwarded="+header.Forwarded+", visible reports="+snapshotDevices.Sum(x=>(decimal)x.InputCount)+".");
   }
   void TestStopped(){Snapshot value;var states=bridge.Read(out value);TestCheck(value.Status==0&&states.Length==0,"Native worker was not stopped and joined.");}
   async Task TestClosed(){
    var deadline=Stopwatch.StartNew();while(!closed&&deadline.ElapsedMilliseconds<30000)await Task.Delay(10);
    TestCheck(closed,"Close request during a transition was lost.");await lifecycle;if(bridge!=null)TestStopped();
   }
-  async Task TestControllerInput(int kind){
-   var deadline=Stopwatch.StartNew();
-   while(header.Received==0&&deadline.ElapsedMilliseconds<10000){await Task.Delay(10);ReadSnapshot();}
-   TestCheck(snapshotDevices.Length>0&&snapshotDevices.All(x=>x.Info.Type==(uint)(kind+1)),"Wrong family in controller selector.");
-   TestCheck(header.Received>0&&header.Forwarded==header.Received&&snapshotDevices.Any(x=>x.InputCount>0),"No controller input received and forwarded in the tab.");
-  }
-  internal static async Task TestLifecycle(List<string> phases,bool native=false){
+  internal static async Task TestLifecycle(List<string> phases){
    using(var dashboard=new Dashboard(false,true)){
     foreach(int kind in App.SupportedKinds)for(int cycle=0;cycle<2;++cycle){
-     dashboard.SelectKind(kind);await dashboard.Start();await dashboard.TestRunning();if(native&&kind>=2)await dashboard.TestControllerInput(kind);await dashboard.Stop();dashboard.TestStopped();
+     dashboard.SelectKind(kind);await dashboard.Start();await dashboard.TestRunning();await dashboard.Stop();dashboard.TestStopped();
      phases.Add("Real Start/Stop and joined worker: type="+kind+", cycle="+cycle);
     }
     dashboard.SelectKind(App.SupportedKinds[0]);await dashboard.Start();await dashboard.TestRunning();

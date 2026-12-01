@@ -1,9 +1,8 @@
-#define IC_SDK_INTERNAL 1
 #pragma once
 #include <Windows.h>
 #include <stdint.h>
 #include <stddef.h>
-#include "Interceptor.h"
+#include "Interceptor/NativeReadOutput.h"
 
 #ifdef VIEWER_BRIDGE_EXPORTS
 #define VIEWER_API extern "C" __declspec(dllexport)
@@ -29,8 +28,13 @@ struct VIEWER_SNAPSHOT {
     uint32_t initAssociated,initExisting;
     uint64_t reserved;
 };
+struct VIEWER_DEVICE_INFO {
+    uint32_t id, type, unit, flags;
+    uint16_t reserved[8];
+    wchar_t name[128], reservedText[256];
+};
 struct VIEWER_DEVICE {
-    IC_DEVICE_INFO info;                  // 800 bytes; UTF-16 name[128], hardware_id[256].
+    VIEWER_DEVICE_INFO info;
     uint64_t sequence,timestamp,inputCount;
     uint32_t stateFlags,decodeError;       // Decode error is Win32 or HIDP NTSTATUS.
     uint8_t keys[96];                     // scan, 256+E0 scan, 512+E1 scan; bit per key.
@@ -55,7 +59,7 @@ static_assert(offsetof(VIEWER_DEVICE,keys)==832 && offsetof(VIEWER_DEVICE,button
 // Exactly one capture session per DLL/process. Start is asynchronous. The event
 // must be an auto-reset event; Start duplicates it, and the caller may close its
 // own handle after Start returns. Start returns ERROR_BUSY if already started.
-// Init_AllDevices() runs in the worker; it never displays a restart dialog.
+// The worker owns a dedicated READ queue and releases it on stop.
 VIEWER_API DWORD __cdecl Viewer_Start(uint8_t mask,uint8_t controllers,HANDLE changeEvent) noexcept;
 // Signal stop and join outside the snapshot lock. May wait for SDK initialization
 // already underway; call outside the UI thread. Call before unloading this DLL.
@@ -65,12 +69,3 @@ VIEWER_API void __cdecl Viewer_Stop() noexcept;
 // or122. A successful copy acknowledges the coalesced notification atomically.
 VIEWER_API DWORD __cdecl Viewer_ReadSnapshot(VIEWER_SNAPSHOT* header,VIEWER_DEVICE* devices,
                                             uint32_t capacity,uint32_t* required) noexcept;
-// Pure decoder entry points for software/lab tests. Never initialize devices,
-// create a capture, inject inputs, or access global viewer state. Raw input must
-// have the exact SDK ABI size for type. HID needs trusted SDK preparsed data;
-// it is not an arbitrary report-descriptor parser. State is updated in place.
-VIEWER_API DWORD __cdecl Viewer_DecodeInput(uint32_t type,const void* input,uint32_t inputBytes,
-    const void* preparsed,uint32_t preparsedBytes,VIEWER_DEVICE* state) noexcept;
-// Runs pure descriptor-policy fixtures against the same rules used by HidP
-// decoding. It does not fabricate preparsed data or access a device.
-VIEWER_API DWORD __cdecl Viewer_TestHidRules(uint32_t* assertions) noexcept;

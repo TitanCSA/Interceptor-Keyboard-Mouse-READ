@@ -2,13 +2,13 @@
 
 Interceptor Keyboard Mouse READ is a Microsoft-signed Windows x64 kernel filter with a C++17 SDK. It captures keyboard and mouse input as it returns from the Windows class-driver read path. Applications can identify the source, modify or drop an input, and forward an input through a selected keyboard or mouse endpoint.
 
-[Download the demo](https://licences.configcsa.com/interceptor-keyboard-mouse-read/downloads/Interceptor-Keyboard-Mouse-READ-Demo-1.0.11.26.zip) · [Installation](#install-and-use) · [C++ API](#c-sdk) · [SDK download](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) · [Commercial edition](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat)
+[Download the demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/latest) · [Installation](#install-and-use) · [C++ API](#c-sdk) · [SDK download](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) · [Commercial edition](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat)
 
 ## First steps
 
-1. Download and extract the [demo ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26) on **Windows 10 or Windows 11 x64**.
-2. Run `Installers\InterceptorSetup.exe` as administrator and choose **Yes** to install. Restart Windows if setup asks.
-3. Run `Examples\ReadExample.exe` as administrator, then press a key or move the mouse. The example lists the detected devices, receives for up to one second, forwards the batch, and exits.
+1. Download and extract the [demo ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r2) on **Windows 10 or Windows 11 x64**.
+2. Run `InterceptorSetup.exe` as administrator and choose **Yes** to install. Restart Windows if setup asks.
+3. Run `InterceptorExampleUI.exe` as administrator, then press a key or move the mouse. The viewer displays and forwards the input. Click **Stop** before running another example.
 
 If another Interceptor mapper is installed, uninstall it with its own installer and restart before installing READ. Use the SDK and installer from the same edition.
 
@@ -16,7 +16,7 @@ If another Interceptor mapper is installed, uninstall it with its own installer 
 
 | Edition | Version | Contents |
 | --- | --- | --- |
-| [Demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26) | 1.0.11.26 | Graphical and console installers, C++ SDK, compiled example and example source. |
+| [Demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r2) | 1.0.11.26 | Graphical and console installers, a graphical input viewer, seven console examples and the C++ SDK. |
 | [Standalone demo SDK](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) | 1.0.11.26 | C++ headers and buildable example for an installed demo driver. |
 | [Commercial company ZIP](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat) | 1.0.10.21 | Graphical and console installers, the activation utility, and the matching C++ SDK with `Verification(key)`. Delivered after purchase. |
 
@@ -27,8 +27,8 @@ Both distribution ZIPs include the Microsoft-signed driver and catalog. The demo
 Run the graphical installer from the extracted ZIP. Select **Yes** to install or update, **No** to uninstall, or **Cancel** to close. For scripted setup, open an elevated PowerShell session in the extracted ZIP directory and run:
 
 ```powershell
-.\Installers\InterceptorSetupConsole.exe /install
-.\Installers\InterceptorSetupConsole.exe /uninstall
+.\InterceptorSetupConsole.exe /install
+.\InterceptorSetupConsole.exe /uninstall
 ```
 
 Exit code `0` means the operation completed. Exit code `3010` requests a Windows restart. After an uninstall that requests a restart, run uninstall again to finish removing the package. The [installation guide](https://licences.configcsa.com/interceptor-keyboard-mouse-read/docs) covers both interfaces.
@@ -105,6 +105,12 @@ int main() {
 
 For continuous remapping, repeat the receive loop and apply the same mapping to both transitions. To block an input, skip `Send` for that entry.
 
+## Examples
+
+Open the graphical viewer to inspect keyboard and mouse input by endpoint. Observe and Stop control capture, and the viewer forwards input while it is active.
+
+The [seven console examples](Examples/Console) cover swapping H and J, typing hello with Ctrl+H, inverting mouse Y, printing and blocking keyboard or mouse input, minimal keyboard remapping, and sending horizontal mouse movement. The release includes the viewer, the compiled examples and the matching SDK as separate downloads.
+
 ## Build from source
 
 Use Visual Studio 2022 C++ tools and CMake 3.20 or newer. From the repository root, build the [demo SDK example](ReadExample.cpp):
@@ -114,12 +120,12 @@ cmake -S . -B build -A x64
 cmake --build build --config Release
 ```
 
-The example is built as `build\Release\ReadExample.exe`.
+The console examples and native viewer bridge are built under `build\Release`. Run `.\Build.ps1` from the repository root to build the complete user-mode bundle, including the graphical viewer and both launchers.
 
-To rebuild the graphical and console installers, extract `Payload` from the [demo build inputs ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.26/Interceptor-Keyboard-Mouse-READ-Demo-1.0.11.26-BuildInputs.zip) and choose a new output directory:
+To rebuild both launchers with the signed demo payload supplied in this repository, choose a new output directory:
 
 ```powershell
-.\Installer\Build.ps1 -Payload C:\BuildInputs\Payload -OutputDirectory C:\BuildInputs\Installers
+.\Installer\Build.ps1 -OutputDirectory C:\BuildInputs\Installers
 ```
 
 [Installer/UI](Installer/UI) and [Installer/Console](Installer/Console) contain the two launcher interfaces. [Installer](Installer) also contains the shared launcher, manifest and build script. The installer build packages the supplied signed driver payload. The current kernel driver is distributed in binary form.

@@ -69,10 +69,7 @@ inline QueueConnection& Connection() {
     return connection;
 }
 
-} // namespace detail
-
-inline std::vector<Input> Receive(DWORD timeout = INFINITE) {
-    auto& connection = detail::Connection();
+inline std::vector<Input> Receive(QueueConnection& connection, DWORD timeout) {
     const ULONGLONG started = timeout == INFINITE ? 0 : GetTickCount64();
     DWORD remaining = timeout;
     std::vector<Input> inputs;
@@ -105,6 +102,12 @@ inline std::vector<Input> Receive(DWORD timeout = INFINITE) {
             remaining = timeout - static_cast<DWORD>(elapsed);
         }
     }
+}
+
+} // namespace detail
+
+inline std::vector<Input> Receive(DWORD timeout = INFINITE) {
+    return detail::Receive(detail::Connection(), timeout);
 }
 
 } // namespace InterceptorRead

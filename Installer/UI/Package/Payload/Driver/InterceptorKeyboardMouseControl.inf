@@ -1,0 +1,49 @@
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Provider%
+CatalogFile=InterceptorKeyboardMouseControl.cat
+DriverVer=11/30/2026,1.0.11.26
+PnpLockdown=1
+[Manufacturer]
+%Provider%=Models,NTamd64.10.0...16299
+[Models.NTamd64.10.0...16299]
+%Name%=Control,ROOT\INTERCEPTORKEYBOARDMOUSE
+[Control.NT]
+CopyFiles=Files
+[Control.NT.Services]
+AddService=InterceptorKeyboardMouseReadClass,2,ReadService
+AddService=InterceptorKeyboardMouseDemoClock,0,TrialClockService
+[Control.NT.Wdf]
+KmdfService=InterceptorKeyboardMouseReadClass,Wdf
+[Wdf]
+KmdfLibraryVersion=1.15
+[DestinationDirs]
+Files=13
+[Files]
+InterceptorKeyboardMouseReadClass.sys
+TitanDemoClock.sys
+[SourceDisksNames]
+1=%Provider%,,,
+[SourceDisksFiles]
+InterceptorKeyboardMouseReadClass.sys=1
+TitanDemoClock.sys=1
+[Strings]
+Provider="TitanCSA Keyboard Mouse"
+Name="InterceptorKeyboardMouse Control Endpoint"
+ServiceName="InterceptorKeyboardMouse"
+
+[TrialClockService]
+DisplayName="TitanCSA per-boot demo clock"
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%13%\TitanDemoClock.sys
+
+[ReadService]
+DisplayName="Interceptor Keyboard Mouse READ Class Filter"
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%13%\InterceptorKeyboardMouseReadClass.sys
