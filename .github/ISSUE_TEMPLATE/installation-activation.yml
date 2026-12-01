@@ -11,6 +11,6 @@ body:
     id: details
     attributes:
       label: Steps and error message
-      description: Include the setup exit code or activation stage if available. Remove license keys from logs.
+      description: Include the setup exit code or activation stage if available. Remove license keys from logs. For a startup crash, include the stop code and whether it occurred on the first restart. Share dump files privately.
     validations:
       required: true

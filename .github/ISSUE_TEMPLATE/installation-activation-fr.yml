@@ -11,6 +11,6 @@ body:
     id: details
     attributes:
       label: Etapes et message d'erreur
-      description: Indiquer le code de l'installateur ou l'etape d'activation. Masquer les cles de licence.
+      description: Indiquer le code de l'installateur ou l'etape d'activation. Masquer les cles de licence. Si Windows plante au démarrage, indique le code d’arrêt et si c’était au premier redémarrage. Transmets les fichiers dump en privé.
     validations:
       required: true
