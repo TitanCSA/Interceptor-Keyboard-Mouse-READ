@@ -1,44 +1,29 @@
 # Interceptor Keyboard Mouse READ
 
-SDK et pilotes pour claviers et souris compatibles sur Windows x64. Le filtre READ traite les lectures clavier et souris au niveau des pilotes de classe Windows. Le SDK est compatible C++17.
+Pilote clavier et souris pour Windows 10 et 11 x64. Le filtre intercepte les entrées au retour de la lecture dans les pilotes de classe Windows. Le pilote gère la file. Le SDK C++17 fournit les opérations de lecture et d’envoi.
 
-## Télécharger et comprendre les éditions
+## Télécharger et installer
 
-| Édition | Version | Accès |
-|---|---|---|
-| Démo | 1.0.8.0 | [ZIP public et exemples](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.8.0/Interceptor-Keyboard-Mouse-READ-Demo-1.0.8.0.zip) · une heure d’essai par démarrage |
-| Release | 1.0.7.0 | [Achat et téléchargement privé](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat) · clé dédiée à cette édition |
+- [Démo 1.0.11.26](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26), essai d’une heure par démarrage.
+- [Édition commerciale et activation](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat).
+- [Guide d’installation et SDK](https://licences.configcsa.com/interceptor-keyboard-mouse-read/docs).
 
-Les pilotes et catalogues de ces versions sont signés par Microsoft. [Présentation](https://licences.configcsa.com/interceptor-keyboard-mouse-read) · [Installation et guide C++](https://licences.configcsa.com/interceptor-keyboard-mouse-read/docs) · [Référence SDK](docs/API.md)
+Extrayez le ZIP et lancez `Installers/InterceptorSetup.exe` ou `Installers/InterceptorSetupConsole.exe`. Redémarrez si demandé. Si un pilote Interceptor incompatible est déjà installé, désinstallez-le avec son propre installateur, puis redémarrez avant d’installer READ. Pour la désinstallation, utilisez l’interface graphique ou `InterceptorSetupConsole.exe /uninstall`. Après un redémarrage demandé par la désinstallation, relancez-la pour terminer le nettoyage.
 
-## Installer et faire un premier essai
+L’édition commerciale requiert l’activation avec `InterceptorActivation.exe`. Les ZIP de la démo et de l’édition commerciale contiennent les pilotes et catalogues signés par Microsoft.
 
-1. Extrait le ZIP sur Windows 10 ou 11 x64. Si une autre édition Interceptor est installée, désinstalle-la avec son installeur, puis redémarre Windows.
-2. Lance `InterceptorSetup.exe` en administrateur, ou exécute `InterceptorSetupConsole.exe /install` dans un terminal administrateur. Dans le ZIP Release, les deux fichiers se trouvent dans `Installers/`.
-3. Redémarre si l’installateur le demande. Pour la Release, ouvre ensuite `InterceptorActivation.exe` et entre la clé de cette édition.
-4. Lance un seul [exemple](Examples/Console) à la fois. Pour tester le clavier, l’exemple 01 échange H et J. Pour la souris, l’exemple 03 inverse le mouvement vertical.
+## SDK natif
 
-Pour désinstaller, utilise l’interface de l’installateur ou `InterceptorSetupConsole.exe /uninstall`, puis termine le redémarrage demandé. Le [guide de dépannage](https://licences.configcsa.com/interceptor-keyboard-mouse-read/docs#errors) couvre les erreurs d’installation et de capture.
+Incluez `SDK/Interceptor/NativeReadOutput.h`. Le SDK public de ce dépôt cible la démo. L’édition commerciale fournit son SDK dans le ZIP entreprise.
 
-## Utiliser ou compiler le SDK
+| Fonction | Comportement |
+|---|---|
+| `InterceptorRead::Receive(timeout)` | Renvoie un lot d’entrées de la file noyau. Le délai est en millisecondes. Une file vide à l’expiration donne un tableau vide. |
+| `InterceptorRead::Send(input)` | Envoie une entrée vers son `DeviceID`. Pour rediriger l’entrée, affectez un identifiant compatible issu de `ListDevices()`. |
+| `InterceptorRead::ListDevices()` | Renvoie les identifiants disponibles. Chaque identifiant contient le type clavier ou souris. Actualisez la liste après un rebranchement. |
 
-Intègre les deux fichiers [Interceptor.h et Interceptor.cpp](Interceptor) au même projet C++17. Pour la Release, utilise les fichiers du ZIP obtenu après achat. Les [exemples console](Examples/Console) et [graphiques](Examples/UI) sont disponibles ici.
+Une entrée reçue puis ignorée n’est pas renvoyée. En cas de saturation de la file, les nouvelles entrées excédentaires passent normalement à Windows et `Receive` signale le débordement.
 
-```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release
-```
+L’[exemple C++](ReadExample.cpp) énumère les périphériques et renvoie le premier lot reçu. Pour le compiler, lancez `cmake -S . -B build -A x64` puis `cmake --build build --config Release`.
 
-Les exécutables console sont générés dans `bin/Native`. Pour construire l’exemple graphique, utilise `Examples/UI/Build.ps1` avec `-BridgePath bin/Native/InterceptorViewerBridge.dll`.
-
-## Sources des installateurs
-
-[Interface graphique](InstallerUI) · [Interface console](InstallerConsole) · [Sources de l’installateur Release](InstallerRelease)
-
-Pour compiler les installateurs Démo, extrais le [ZIP BuildInputs](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.8.0/Interceptor-Keyboard-Mouse-READ-Demo-1.0.8.0-BuildInputs.zip) du téléchargement de la même version, puis passe ses dossiers `Payload` et `Recovery` au script.
-
-```powershell
-.\Build-ReadInstallers.ps1 -SignedPayload C:\BuildInputs\Payload -RecoveryDirectory C:\BuildInputs\Recovery
-```
-
-Le code source du pilote noyau reste privé.
+Les [sources des installateurs natifs](NativeSetup) et les entrées de compilation de la démo permettent de reconstruire les lanceurs. Les anciens dossiers d’exemples et d’installation restent disponibles pour les versions antérieures.

@@ -1,30 +1,29 @@
-# Interceptor Keyboard Mouse READ SDK reference
+# Interceptor Keyboard Mouse READ
 
-[Windows installation and C++ guide](https://licences.configcsa.com/interceptor-keyboard-mouse-read/docs) · [Working console examples](../Examples/Console) · [Public SDK header](../Interceptor/Interceptor.h)
+Pilote clavier et souris pour Windows 10 et 11 x64. Le filtre intercepte les entrées au retour de la lecture dans les pilotes de classe Windows. Le pilote gère la file. Le SDK C++17 fournit les opérations de lecture et d’envoi.
 
-## Build and activate
+## Télécharger et installer
 
-Compile `Interceptor.cpp` once alongside your C++17 application and include `Interceptor.h`. Use the SDK and driver from the same edition. For the licensed package, run `InterceptorActivation.exe` or use `Interceptor::Verification(key)` with that edition’s key. Activation lasts until driver reload or Windows restart.
+- [Démo 1.0.11.26](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26), essai d’une heure par démarrage.
+- [Édition commerciale et activation](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat).
+- [Guide d’installation et SDK](https://licences.configcsa.com/interceptor-keyboard-mouse-read/docs).
 
-## Receive, modify and forward
+Extrayez le ZIP et lancez `Installers/InterceptorSetup.exe` ou `Installers/InterceptorSetupConsole.exe`. Redémarrez si demandé. Si un pilote Interceptor incompatible est déjà installé, désinstallez-le avec son propre installateur, puis redémarrez avant d’installer READ. Pour la désinstallation, utilisez l’interface graphique ou `InterceptorSetupConsole.exe /uninstall`. Après un redémarrage demandé par la désinstallation, relancez-la pour terminer le nettoyage.
 
-| Call | Purpose |
+L’édition commerciale requiert l’activation avec `InterceptorActivation.exe`. Les ZIP de la démo et de l’édition commerciale contiennent les pilotes et catalogues signés par Microsoft.
+
+## SDK natif
+
+Incluez `SDK/Interceptor/NativeReadOutput.h`. Le SDK public de ce dépôt cible la démo. L’édition commerciale fournit son SDK dans le ZIP entreprise.
+
+| Fonction | Comportement |
 |---|---|
-| `Init_AllDevices()` | Prepare supported input devices and inspect `ready`, `error` and `reboot_required` before starting capture. |
-| `Get_Input_With_Timeout(timeout)` | Wait for a batch of input events. Use a finite timeout if the application must periodically check for shutdown. |
-| `Input_Event::Get<Keyboard_Input>()` | Access the keyboard record when present. The scan code and make/break flags are in `stroke`. |
-| `Input_Event::Get<Mouse_Input>()` | Access the mouse record when present. Motion and button fields are in `stroke`. |
-| `Send_Input(inputs)` | Forward the unblocked events. Check the returned status before proceeding. |
-| `Destroy_Context()` | Release the application’s capture context when stopping. |
+| `InterceptorRead::Receive(timeout)` | Renvoie un lot d’entrées de la file noyau. Le délai est en millisecondes. Une file vide à l’expiration donne un tableau vide. |
+| `InterceptorRead::Send(input)` | Envoie une entrée vers son `DeviceID`. Pour rediriger l’entrée, affectez un identifiant compatible issu de `ListDevices()`. |
+| `InterceptorRead::ListDevices()` | Renvoie les identifiants disponibles. Chaque identifiant contient le type clavier ou souris. Actualisez la liste après un rebranchement. |
 
-The [H/J example](../Examples/Console/01_Keyboard_Swap_H_J.cpp) modifies both press and release events and forwards the entire batch. The [mouse example](../Examples/Console/03_Mouse_Invert_Y.cpp) shows how to change movement while preserving button events.
+Une entrée reçue puis ignorée n’est pas renvoyée. En cas de saturation de la file, les nouvelles entrées excédentaires passent normalement à Windows et `Receive` signale le débordement.
 
-## Switch the driver for a keyboard or mouse
+L’[exemple C++](ReadExample.cpp) énumère les périphériques et renvoie le premier lot reçu. Pour le compiler, lancez `cmake -S . -B build -A x64` puis `cmake --build build --config Release`.
 
-`Get_Input_Driver_Bindings()` lists the detected HID device bindings and their Windows instance IDs. Call `Set_Input_Driver_Mode(instance, true)` to restore the recorded original driver for a compatible device. Pass `false` to switch back to the matching Interceptor driver. Close capture and run the change as administrator. Return code `3010` means Windows needs a restart before the change is complete.
-
-## Troubleshooting
-
-- **Windows error 32** can mean another application holds capture or a different Interceptor edition owns the device. Close other capture apps and verify the installed edition.
-- **Setup code 1638** means an incompatible edition is still installed or pending removal. Uninstall that edition and restart Windows before running setup again.
-- **Activation issues** can be diagnosed with `InterceptorActivation.exe --diagnose` and `--diagnose-network`. Share error details with support without sharing the key.
+Les [sources des installateurs natifs](NativeSetup) et les entrées de compilation de la démo permettent de reconstruire les lanceurs. Les anciens dossiers d’exemples et d’installation restent disponibles pour les versions antérieures.
