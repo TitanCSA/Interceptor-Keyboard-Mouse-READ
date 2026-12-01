@@ -4,13 +4,24 @@ Interceptor Keyboard Mouse READ is a Microsoft-signed Windows x64 kernel filter 
 
 [Download the demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/latest) · [Installation](#install-and-use) · [C++ API](#c-sdk) · [SDK download](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) · [Commercial edition](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat)
 
+<!-- full-version-contact:start -->
+> [!IMPORTANT]
+> **Version without the one-hour demo limit**
+>
+> On [Discord](https://discord.com/app), add **`titancsa`** and mention Interceptor Keyboard Mouse READ. [Support and purchase contact](https://titancsa.github.io/about/evidence/#release-contact).
+<!-- full-version-contact:end -->
+
+<!-- simple-start:start -->
 ## First steps
 
-1. Download and extract the [demo ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r4) on **Windows 10 or Windows 11 x64**.
+1. Download the [demo installer](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.26-r4/InterceptorSetup.exe), or download and extract the [demo ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r4) on **Windows 10 or Windows 11 x64**.
 2. Run `InterceptorSetup.exe` as administrator and choose **Yes** to install. Restart Windows if setup asks.
-3. Run `InterceptorExampleUI.exe` as administrator, then press a key or move the mouse. The viewer displays and forwards the input. Click **Stop** before running another example.
+3. Run [`InterceptorExampleUI.exe`](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.26-r4/InterceptorExampleUI.exe) as administrator, then press a key or move the mouse. The viewer displays and forwards the input. Click **Stop** before running another example.
 
 If another Interceptor mapper is installed, uninstall it with its own installer and restart before installing READ. Use the SDK and installer from the same edition.
+
+[English project guide](https://titancsa.github.io/projects/interceptor-keyboard-mouse-read/) · [Premier essai en français](https://titancsa.github.io/fr/essayer-interceptor-read/) · [Support and purchase contact](https://titancsa.github.io/about/evidence/#release-contact)
+<!-- simple-start:end -->
 
 ## Downloads and editions
 
@@ -56,6 +67,10 @@ The filter processes completed reads from the Windows keyboard and mouse class s
 4. Each call to `Send` queues one packet for the selected endpoint. The call accepts a packet received earlier or one built by the application. Successful completion means the driver accepted the packet into the destination queue.
 
 The capture queue holds up to **16,384 inputs**. When it fills, excess new inputs pass through to Windows and `Receive` reports `ERROR_MORE_DATA`. Call `Receive` again to drain the retained entries. Call `Close()` to release capture and restore passthrough while the application continues running. Exiting the application also releases capture.
+
+## SDK and packages
+
+The public release ships the Windows x64 demo SDK as a [C++17 source ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.26-r4/Interceptor-Keyboard-Mouse-READ-SDK-1.0.11.26.zip). Use the [matching driver and SDK guide](https://github.com/TitanCSA/sdk-packages/tree/main/projects/Interceptor-Keyboard-Mouse-READ#readme) and [build the first SDK check](https://titancsa.github.io/projects/interceptor-keyboard-mouse-read/#first-sdk-check). The first check opens and closes capture and starts the demo clock when the demo driver is installed.
 
 ## C++ SDK
 

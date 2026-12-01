@@ -5,5 +5,5 @@ type: software
 authors:
   - name: TitanCSA
 repository-code: https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ
-url: https://licences.configcsa.com/interceptor-keyboard-mouse-read
+url: https://titancsa.github.io/projects/interceptor-keyboard-mouse-read/
 abstract: "Microsoft-signed Windows class-read filter and C++17 SDK for per-device keyboard and mouse input."
