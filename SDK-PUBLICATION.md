@@ -6,6 +6,6 @@ Use the [GitHub release](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-
 
 Start with the [SDK catalogue entry](https://github.com/TitanCSA/sdk-packages/tree/main/projects/Interceptor-Keyboard-Mouse-READ#readme) and [first SDK check](https://titancsa.github.io/projects/interceptor-keyboard-mouse-read/#first-sdk-check).
 
-The [public package catalogue](https://github.com/TitanCSA/sdk-packages/tree/main/projects/Interceptor-Keyboard-Mouse-READ#readme) includes the C++ packages for NuGet, vcpkg and Conan and the [bindings release](https://github.com/TitanCSA/sdk-packages/releases/tag/keyboard-mouse-read-bindings-v1.0.11.26) for C, Python, Node.js, .NET and PowerShell. Install the matching signed demo separately.
+The [public package catalogue](https://github.com/TitanCSA/sdk-packages/tree/main/projects/Interceptor-Keyboard-Mouse-READ#readme) includes the C++ packages for NuGet, vcpkg and Conan and the [bindings release](https://github.com/TitanCSA/sdk-packages/releases/tag/keyboard-mouse-read-bindings-v1.0.11.26) for C, Python, Node.js, .NET and PowerShell. The catalogue also gives the installation commands for Go, Conda, Rust, Java, PHP, Ruby and Dart. Install the matching signed demo separately.
 
 See [SDK-Packages.json](SDK-Packages.json) for the published archive metadata and [the API guide](docs/API.md) for build instructions.
