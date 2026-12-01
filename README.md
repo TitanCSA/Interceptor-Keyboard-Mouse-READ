@@ -105,6 +105,8 @@ The capture functions report Windows errors through `std::system_error`. The [AP
 
 For same-device forwarding, keep the input's original ID. To redirect an input, choose an ID of the matching type from `ListDevices()`. IDs identify the current Windows endpoint and can become stale on unplug or reconnect. Refresh the list after reconnecting a device. If a freshly connected device has yet to appear, type a key or move the mouse so its first report can reach the driver.
 
+[Remap a single keyboard while forwarding the other devices](docs/SELECTED-KEYBOARD.md).
+
 ### Minimal example: remap and forward one batch
 
 This example turns F1 into F2 for ordinary keyboard scan-code reports. It forwards both press and release transitions and passes all other inputs through unchanged.
