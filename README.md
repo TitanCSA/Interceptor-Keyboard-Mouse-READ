@@ -23,6 +23,19 @@ If another Interceptor mapper is installed, uninstall it with its own installer 
 [English project guide](https://titancsa.github.io/projects/interceptor-keyboard-mouse-read/) · [Premier essai en français](https://titancsa.github.io/fr/essayer-interceptor-read/) · [Support and purchase contact](https://titancsa.github.io/about/evidence/#release-contact)
 <!-- simple-start:end -->
 
+## Input viewer preview
+
+<details>
+<summary>Keyboard and mouse tabs</summary>
+
+These previews come from the READ demo viewer's render mode and show simulated inputs.
+
+| Keyboard | Mouse |
+| --- | --- |
+| ![READ viewer keyboard tab with two held keys](docs/images/read-viewer-keyboard.png) | ![READ viewer mouse tab with button, movement and wheel values](docs/images/read-viewer-mouse.png) |
+
+</details>
+
 ## Downloads and editions
 
 | Edition | Version | Contents |
