@@ -6,7 +6,7 @@ Interceptor Keyboard Mouse READ is a Microsoft-signed Windows x64 kernel filter 
 
 ## First steps
 
-1. Download and extract the [demo ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r3) on **Windows 10 or Windows 11 x64**.
+1. Download and extract the [demo ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r4) on **Windows 10 or Windows 11 x64**.
 2. Run `InterceptorSetup.exe` as administrator and choose **Yes** to install. Restart Windows if setup asks.
 3. Run `InterceptorExampleUI.exe` as administrator, then press a key or move the mouse. The viewer displays and forwards the input. Click **Stop** before running another example.
 
@@ -16,7 +16,7 @@ If another Interceptor mapper is installed, uninstall it with its own installer 
 
 | Edition | Version | Contents |
 | --- | --- | --- |
-| [Demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r3) | 1.0.11.26 | Graphical and console installers, a graphical input viewer, seven console examples and the C++ SDK. |
+| [Demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r4) | 1.0.11.26 | Graphical and console installers, a graphical input viewer, seven console examples and the C++ SDK. |
 | [Standalone demo SDK](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) | 1.0.11.26 | Two C++ SDK files and buildable examples for an installed demo driver. |
 | [Commercial company ZIP](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat) | 1.0.10.21 | Graphical and console installers, the activation utility, and the matching C++ SDK with `Verification(key)`. Delivered after purchase. |
 

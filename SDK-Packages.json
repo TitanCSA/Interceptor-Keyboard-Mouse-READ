@@ -2,7 +2,7 @@
   "Schema": 1,
   "Product": "Interceptor-Keyboard-Mouse-READ",
   "Version": "1.0.11.26",
-  "ReleaseTag": "demo-1.0.11.26-r3",
+  "ReleaseTag": "demo-1.0.11.26-r4",
   "Packages": [
     {
       "Language": "C++17",
@@ -10,7 +10,7 @@
       "Files": ["InterceptorRead.h", "InterceptorRead.cpp"],
       "Target": "InterceptorRead::SDK",
       "Platforms": ["Windows x64"],
-      "Download": "https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.26-r3/Interceptor-Keyboard-Mouse-READ-SDK-1.0.11.26.zip"
+      "Download": "https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.26-r4/Interceptor-Keyboard-Mouse-READ-SDK-1.0.11.26.zip"
     }
   ]
 }

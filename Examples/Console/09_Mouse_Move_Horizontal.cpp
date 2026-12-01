@@ -1,9 +1,12 @@
-#include "ReadExampleSupport.h"
+#include "InterceptorRead.h"
+#include <algorithm>
+#include <iostream>
+#include <stdexcept>
 #include <charconv>
 #include <string>
 
 int main() try {
-    using namespace ReadExample;
+    using namespace InterceptorRead;
     const auto console = GetStdHandle(STD_INPUT_HANDLE);
     DWORD previousMode = 0;
     if (!GetConsoleMode(console, &previousMode)) throw std::runtime_error("Open an interactive console.");
