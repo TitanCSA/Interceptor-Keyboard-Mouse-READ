@@ -2,7 +2,7 @@
 
 Interceptor Keyboard Mouse READ is a Microsoft-signed Windows x64 kernel filter with a C++17 SDK. It captures keyboard and mouse input as it returns from the Windows class-driver read path. Applications can identify the source, modify or drop an input, and forward an input through a selected keyboard or mouse endpoint.
 
-[Download the demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/latest) · [Installation](#install-and-use) · [C++ API](#c-sdk) · [SDK download](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) · [Commercial edition](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat)
+[Download the demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/latest) · [Installation](#install-and-use) · [C++ API](#c-sdk) · [SDK download](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.26-r4/Interceptor-Keyboard-Mouse-READ-SDK-1.0.11.26.zip) · [Commercial edition](https://titancsa.github.io/about/evidence/#release-contact)
 
 <!-- full-version-contact:start -->
 > [!IMPORTANT]
@@ -28,8 +28,8 @@ If another Interceptor mapper is installed, uninstall it with its own installer 
 | Edition | Version | Contents |
 | --- | --- | --- |
 | [Demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r4) | 1.0.11.26 | Graphical and console installers, a graphical input viewer, seven console examples and the C++ SDK. |
-| [Standalone demo SDK](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) | 1.0.11.26 | Two C++ SDK files and buildable examples for an installed demo driver. |
-| [Commercial company ZIP](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat) | 1.0.10.21 | Graphical and console installers, the activation utility, and the matching C++ SDK with `Verification(key)`. Delivered after purchase. |
+| [Standalone demo SDK](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.26-r4/Interceptor-Keyboard-Mouse-READ-SDK-1.0.11.26.zip) | 1.0.11.26 | Two C++ SDK files and buildable examples for an installed demo driver. |
+| [Commercial company ZIP](https://titancsa.github.io/about/evidence/#release-contact) | 1.0.10.21 | Graphical and console installers, the activation utility, and the matching C++ SDK with `Verification(key)`. Delivered after purchase. |
 
 Both distribution ZIPs include the Microsoft-signed driver and catalog. The demo allows one hour from the first successful capture in each Windows kernel boot. All applications using the demo share that allowance. When the allowance expires, capture releases and physical input passes through to Windows. Use **Restart** to begin a new kernel boot.
 
@@ -42,7 +42,7 @@ Run the graphical installer from the extracted ZIP. Select **Yes** to install or
 .\InterceptorSetupConsole.exe /uninstall
 ```
 
-Exit code `0` means the operation completed. Exit code `3010` requests a Windows restart. After an uninstall that requests a restart, run uninstall again to finish removing the package. The [installation guide](https://licences.configcsa.com/interceptor-keyboard-mouse-read/docs) covers both interfaces.
+Exit code `0` means the operation completed. Exit code `3010` requests a Windows restart. After an uninstall that requests a restart, run uninstall again to finish removing the package. The [installation guide](docs/INSTALLATION.md) covers both interfaces.
 
 ### Activate the commercial edition
 
@@ -84,7 +84,7 @@ Use the two files in [InterceptorRead](InterceptorRead). In your Windows x64 C++
 | `Close()` | Releases capture and lets Windows receive physical input normally. A pending `Receive` reports `ERROR_OPERATION_ABORTED`. |
 | `Verification(const std::string& key)` | Authorizes the commercial driver before capture and returns a structured result. Included in the company SDK. |
 
-The capture functions report Windows errors through `std::system_error`. The [online API reference](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) includes signatures and a buildable example.
+The capture functions report Windows errors through `std::system_error`. The [API reference](docs/API.md) includes signatures and a buildable example.
 
 ### Device IDs and packets
 
@@ -165,4 +165,4 @@ The queue and input tests ran on Windows 10 and Windows 11 Hyper-V guests with v
 
 The user-mode source, examples, build scripts and documentation are covered by the [MIT license](LICENSE). The prebuilt demo driver, INF files and catalogs have [separate binary distribution terms](licenses/BINARY-LICENSE.txt). The commercial edition has its own distribution terms.
 
-Use the filter on systems you administer or where you have permission to change input behavior. For purchase or activation support, use the [commercial product page](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat). For repository issues, include your Windows build, edition and version, the relevant error, and steps to reproduce. Keep activation keys out of reports.
+Use the filter on systems you administer or where you have permission to change input behavior. For purchase or activation support, use the [commercial support contact](https://titancsa.github.io/about/evidence/#release-contact). For repository issues, include your Windows build, edition and version, the relevant error, and steps to reproduce. Keep activation keys out of reports.
