@@ -42,7 +42,7 @@ These previews come from the READ demo viewer's render mode and show simulated i
 | --- | --- | --- |
 | [Demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26-r4) | 1.0.11.26 | Graphical and console installers, a graphical input viewer, seven console examples and the C++ SDK. |
 | [Standalone demo SDK](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.26-r4/Interceptor-Keyboard-Mouse-READ-SDK-1.0.11.26.zip) | 1.0.11.26 | Two C++ SDK files and buildable examples for an installed demo driver. |
-| [Commercial company ZIP](https://titancsa.github.io/about/evidence/#release-contact) | 1.0.10.21 | Graphical and console installers, the activation utility, and the matching C++ SDK with `Verification(key)`. Delivered after purchase. |
+| [Commercial company ZIP](https://licences.configcsa.com/interceptor-keyboard-mouse-read) | 1.0.10.21 | Graphical and console installers, the activation utility, and the matching C++ SDK with `Verification(key)`. Delivered after purchase. |
 
 Both distribution ZIPs include the Microsoft-signed driver and catalog. The demo allows one hour from the first successful capture in each Windows kernel boot. All applications using the demo share that allowance. When the allowance expires, capture releases and physical input passes through to Windows. Use **Restart** to begin a new kernel boot.
 
