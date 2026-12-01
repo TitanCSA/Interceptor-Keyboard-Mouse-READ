@@ -1,36 +1,146 @@
 # Interceptor Keyboard Mouse READ
 
-Pilote clavier et souris pour Windows 10 et 11 x64. Le filtre intercepte les entrées au retour de la lecture dans les pilotes de classe Windows. Le pilote gère la file. Le SDK C++17 fournit les opérations de lecture et d’envoi.
+Interceptor Keyboard Mouse READ is a Microsoft-signed Windows x64 kernel filter with a C++17 SDK. It captures keyboard and mouse input as it returns from the Windows class-driver read path. Applications can identify the source, modify or drop an input, and forward an input through a selected keyboard or mouse endpoint.
 
-## Télécharger et installer
+[Download the demo](https://licences.configcsa.com/interceptor-keyboard-mouse-read/downloads/Interceptor-Keyboard-Mouse-READ-Demo-1.0.11.26.zip) · [Installation](#install-and-use) · [C++ API](#c-sdk) · [SDK download](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) · [Commercial edition](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat)
 
-- [Démo 1.0.11.26](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26), essai d’une heure par démarrage.
-- [Édition commerciale et activation](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat).
-- [Guide d’installation et SDK](https://licences.configcsa.com/interceptor-keyboard-mouse-read/docs).
+## First steps
 
-Extrayez le ZIP et lancez `Installers/InterceptorSetup.exe` ou `Installers/InterceptorSetupConsole.exe`. Redémarrez si demandé. Si un pilote Interceptor incompatible est déjà installé, désinstallez-le avec son propre installateur, puis redémarrez avant d’installer READ. Pour la désinstallation, utilisez l’interface graphique ou `InterceptorSetupConsole.exe /uninstall`. Après un redémarrage demandé par la désinstallation, relancez-la pour terminer le nettoyage.
+1. Download and extract the [demo ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26) on **Windows 10 or Windows 11 x64**.
+2. Run `Installers\InterceptorSetup.exe` as administrator and choose **Yes** to install. Restart Windows if setup asks.
+3. Run `Examples\ReadExample.exe` as administrator, then press a key or move the mouse. The example lists the detected devices, receives for up to one second, forwards the batch, and exits.
 
-L’édition commerciale requiert l’activation avec `InterceptorActivation.exe`. Les ZIP de la démo et de l’édition commerciale contiennent les pilotes et catalogues signés par Microsoft.
+If another Interceptor mapper is installed, uninstall it with its own installer and restart before installing READ. Use the SDK and installer from the same edition.
 
-## SDK natif
+## Downloads and editions
 
-Incluez `SDK/Interceptor/NativeReadOutput.h`. Le SDK public de ce dépôt cible la démo. L’édition commerciale fournit son SDK dans le ZIP entreprise.
+| Edition | Version | Contents |
+| --- | --- | --- |
+| [Demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.26) | 1.0.11.26 | Graphical and console installers, C++ SDK, compiled example and example source. |
+| [Standalone demo SDK](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) | 1.0.11.26 | C++ headers and buildable example for an installed demo driver. |
+| [Commercial company ZIP](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat) | 1.0.10.21 | Graphical and console installers, the activation utility, and the matching C++ SDK with `Verification(key)`. Delivered after purchase. |
 
-| Fonction | Comportement |
-|---|---|
-| `InterceptorRead::Receive(timeout)` | Renvoie un lot d’entrées de la file noyau. Le délai est en millisecondes. Une file vide à l’expiration donne un tableau vide. |
-| `InterceptorRead::Send(input)` | Envoie une entrée vers son `DeviceID`. Pour rediriger l’entrée, affectez un identifiant compatible issu de `ListDevices()`. |
-| `InterceptorRead::ListDevices()` | Renvoie les identifiants disponibles. Chaque identifiant contient le type clavier ou souris. Actualisez la liste après un rebranchement. |
+Both distribution ZIPs include the Microsoft-signed driver and catalog. The demo allows one hour from the first successful capture in each Windows kernel boot. All applications using the demo share that allowance. When the allowance expires, capture releases and physical input passes through to Windows. Use **Restart** to begin a new kernel boot.
 
-Une entrée reçue puis ignorée n’est pas renvoyée. En cas de saturation de la file, les nouvelles entrées excédentaires passent normalement à Windows et `Receive` signale le débordement.
+## Install and use
 
-L’[exemple C++](ReadExample.cpp) énumère les périphériques et renvoie le premier lot reçu. Pour le compiler, lancez `cmake -S . -B build -A x64` puis `cmake --build build --config Release`.
+Run the graphical installer from the extracted ZIP. Select **Yes** to install or update, **No** to uninstall, or **Cancel** to close. For scripted setup, open an elevated PowerShell session in the extracted ZIP directory and run:
 
-Les [sources des installateurs](Installer) sont regroupées dans `Installer/UI` et `Installer/Console`.
-Pour compiler les deux, extrayez le dossier `Payload` du [ZIP de compilation de la démo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.26/Interceptor-Keyboard-Mouse-READ-Demo-1.0.11.26-BuildInputs.zip), puis lancez cette commande depuis la racine du dépôt.
+```powershell
+.\Installers\InterceptorSetupConsole.exe /install
+.\Installers\InterceptorSetupConsole.exe /uninstall
+```
+
+Exit code `0` means the operation completed. Exit code `3010` requests a Windows restart. After an uninstall that requests a restart, run uninstall again to finish removing the package. The [installation guide](https://licences.configcsa.com/interceptor-keyboard-mouse-read/docs) covers both interfaces.
+
+### Activate the commercial edition
+
+Run `InterceptorActivation.exe` from the company ZIP and enter the key for this edition. An application can also activate the installed driver through the company SDK:
+
+```cpp
+#include "Interceptor/NativeReadOutput.h"
+
+// Call this before Receive, Send or ListDevices.
+const auto result = InterceptorRead::Verification(key);
+```
+
+Check `result` before opening capture. A failed result includes `stage`, `reason`, `error` and `message`. Activation lasts until the driver reloads or Windows restarts. If building your own application, compile `SDK/Interceptor/NativeReadVerification.cpp` once and link `winhttp.lib`. The company ZIP includes a CMake project that sets this up.
+
+## How it works
+
+The filter processes completed reads from the Windows keyboard and mouse class stacks. With capture active, it queues intercepted inputs in the driver and notifies the SDK. With capture closed, physical input continues through the normal Windows path. Keyboard and mouse reports are exposed as class input packets.
+
+1. The first call to `Receive`, `Send`, or `ListDevices` opens capture for the process. One capture owner can use the driver at a time.
+2. `Receive` drains the inputs available in the kernel queue as a batch. Each entry carries its originating `DeviceID`.
+3. The application can leave the packet unchanged, edit it, assign a compatible destination, or drop it by omitting the call to `Send`.
+4. Each call to `Send` queues one packet for the selected endpoint. The call accepts a packet received earlier or one built by the application. Successful completion means the driver accepted the packet into the destination queue.
+
+The capture queue holds up to **16,384 inputs**. When it fills, excess new inputs pass through to Windows and `Receive` reports `ERROR_MORE_DATA`. Call `Receive` again to drain the retained entries. Closing the application releases capture and restores passthrough.
+
+## C++ SDK
+
+Use the `SDK` folder supplied with your edition. Add it to the include path of a Windows x64 C++17 project and include `Interceptor/NativeReadOutput.h`. The public headers in this repository target the demo.
+
+| Function | What it does |
+| --- | --- |
+| `Receive(timeout = INFINITE)` | Returns a `std::vector<Input>`. The timeout is in milliseconds. Use `0` to poll. An expired wait returns an empty vector. |
+| `Send(const Input& input)` | Queues one input for the endpoint identified by `input.DeviceID`. |
+| `ListDevices()` | Returns a `std::vector<DeviceId>` containing the keyboard and mouse endpoints the driver has observed. |
+| `Verification(const std::string& key)` | Authorizes the commercial driver before capture and returns a structured result. Included in the company SDK. |
+
+The capture functions report Windows errors through `std::system_error`. The [online API reference](https://licences.configcsa.com/interceptor-keyboard-mouse-read/sdk) includes signatures and a buildable example.
+
+### Device IDs and packets
+
+`Input::DeviceID` contains `endpoint`, `type`, and `unit_id`. Use `type` to choose between `input.packet.keyboard` and `input.packet.mouse`. The keyboard packet carries a scan code and transition flags. The mouse packet carries movement, button and wheel data.
+
+For same-device forwarding, keep the input's original ID. To redirect an input, choose an ID of the matching type from `ListDevices()`. IDs identify the current Windows endpoint and can become stale on unplug or reconnect. Refresh the list after reconnecting a device. If a freshly connected device has yet to appear, type a key or move the mouse so its first report can reach the driver.
+
+### Minimal example: remap and forward one batch
+
+This example turns F1 into F2 for ordinary keyboard scan-code reports. It forwards both press and release transitions and passes all other inputs through unchanged.
+
+```cpp
+#include "Interceptor/NativeReadOutput.h"
+#include <iostream>
+
+int main() {
+    try {
+        constexpr unsigned extendedFlags = 0x0006;  // E0 and E1 prefixes
+        for (auto input : InterceptorRead::Receive(1000)) {
+            if (input.DeviceID.type == InterceptorRead::DeviceType::Keyboard) {
+                auto& key = input.packet.keyboard;
+                if ((key.flags & extendedFlags) == 0 && key.make_code == 0x3B)
+                    key.make_code = 0x3C;  // F1 to F2
+            }
+            InterceptorRead::Send(input);
+        }
+        return 0;
+    } catch (const std::system_error& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}
+```
+
+For continuous remapping, repeat the receive loop and apply the same mapping to both transitions. To block an input, skip `Send` for that entry.
+
+## Build from source
+
+Use Visual Studio 2022 C++ tools and CMake 3.20 or newer. From the repository root, build the [demo SDK example](ReadExample.cpp):
+
+```powershell
+cmake -S . -B build -A x64
+cmake --build build --config Release
+```
+
+The example is built as `build\Release\ReadExample.exe`.
+
+To rebuild the graphical and console installers, extract `Payload` from the [demo build inputs ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.26/Interceptor-Keyboard-Mouse-READ-Demo-1.0.11.26-BuildInputs.zip) and choose a new output directory:
 
 ```powershell
 .\Installer\Build.ps1 -Payload C:\BuildInputs\Payload -OutputDirectory C:\BuildInputs\Installers
 ```
 
-Les sources des anciennes versions sont accessibles dans leurs tags Git.
+[Installer/UI](Installer/UI) and [Installer/Console](Installer/Console) contain the two launcher interfaces. [Installer](Installer) also contains the shared launcher, manifest and build script. The installer build packages the supplied signed driver payload. The current kernel driver is distributed in binary form.
+
+## Compatibility and troubleshooting
+
+READ supports Windows x64 keyboard and mouse paths that provide input through the class-driver read interface. Coverage depends on the device and its Windows driver stack. Controller support is available through the separate [Interceptor Gamepad & Controller](https://github.com/TitanCSA/Interceptor-Gamepad-Controller) project. Use each edition's matching SDK and installer.
+
+The queue and input tests ran on Windows 10 and Windows 11 Hyper-V guests with virtual HID devices. The tests covered concurrent input, cross-device routing, process exit, queue overflow and device reconnects. Both Microsoft-signed packages also passed installation, driver-load and uninstall checks on Windows 11 26H2 build 26300.10075.
+
+| Symptom | What to check |
+| --- | --- |
+| Setup asks for a restart | Restart Windows. If you were uninstalling, run uninstall again after the reboot. |
+| Cannot open the filter | Verify that setup completed, the driver and SDK match, and the example is running as administrator. |
+| Capture is busy | Close the other application using READ, then reopen your application. |
+| The commercial driver rejects capture | Activate the installed driver with `InterceptorActivation.exe` or `Verification(key)`. Repeat after a driver reload or restart. |
+| A device is missing or sending fails after reconnect | Try physical input from the device and refresh `ListDevices()` before forwarding to that endpoint. |
+| `Receive` reports `ERROR_MORE_DATA` | Drain the queue again and process received batches more promptly. Handle each input transition consistently. |
+
+## License and support
+
+The user-mode source, examples, build scripts and documentation are covered by the [MIT license](LICENSE). The prebuilt demo driver, INF files and catalogs have [separate binary distribution terms](licenses/BINARY-LICENSE.txt). The commercial edition has its own distribution terms.
+
+Use the filter on systems you administer or where you have permission to change input behavior. For purchase or activation support, use the [commercial product page](https://licences.configcsa.com/interceptor-keyboard-mouse-read/achat). For repository issues, include your Windows build, edition and version, the relevant error, and steps to reproduce. Keep activation keys out of reports.
