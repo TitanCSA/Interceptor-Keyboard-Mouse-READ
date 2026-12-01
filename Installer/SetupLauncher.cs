@@ -5,24 +5,14 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Security.AccessControl;
 using System.Security.Principal;
-using System.Text;
-using System.Windows.Forms;
 
-internal static class Setup
+internal static partial class Setup
 {
     [STAThread]
     private static int Main(string[] args)
     {
         bool remove = args.Length == 1 && (args[0] == "/uninstall" || args[0] == "--uninstall");
-#if GRAPHICAL
-        if (args.Length == 0)
-        {
-            var choice = MessageBox.Show("Yes: install or update.\nNo: uninstall.\nCancel: close.",
-                "Interceptor Keyboard Mouse READ", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
-            if (choice == DialogResult.Cancel) return 0;
-            remove = choice == DialogResult.No;
-        }
-#endif
+        if (args.Length == 0 && !SelectAction(ref remove)) return 0;
         if (args.Length != 0 && !remove && !(args.Length == 1 && (args[0] == "/install" || args[0] == "--install"))) return 87;
 
         string folder = Path.Combine(Path.GetTempPath(), "InterceptorRead-" + Guid.NewGuid().ToString("N"));
@@ -44,33 +34,7 @@ internal static class Setup
                 Path.Combine(folder, "Install.ps1") + "\"" + (remove ? " -Uninstall" : "");
             var info = new ProcessStartInfo(powershell, arguments);
             info.UseShellExecute = false;
-#if GRAPHICAL
-            info.CreateNoWindow = true;
-            info.RedirectStandardOutput = true;
-            info.RedirectStandardError = true;
-#endif
-            using (var process = Process.Start(info))
-            {
-#if GRAPHICAL
-                var log = new StringBuilder();
-                DataReceivedEventHandler collect = (s, e) => { if (e.Data != null) lock (log) log.AppendLine(e.Data); };
-                process.OutputDataReceived += collect;
-                process.ErrorDataReceived += collect;
-                process.BeginOutputReadLine();
-                process.BeginErrorReadLine();
-#endif
-                process.WaitForExit();
-#if GRAPHICAL
-                if (process.ExitCode == 0)
-                    MessageBox.Show(remove ? "Uninstall complete." : "Installation complete.", "Interceptor Keyboard Mouse READ");
-                else if (process.ExitCode == 3010)
-                    MessageBox.Show(remove ? "Restart Windows, then run Uninstall again to finish cleanup." : "Restart Windows to load the driver.",
-                        "Interceptor Keyboard Mouse READ");
-                else
-                    ShowError(log.ToString());
-#endif
-                return process.ExitCode;
-            }
+            return RunInstaller(info, remove);
         }
         catch (Exception error)
         {
@@ -101,14 +65,5 @@ internal static class Setup
                     input.CopyTo(output);
             }
         }
-    }
-
-    private static void ShowError(string message)
-    {
-#if GRAPHICAL
-        MessageBox.Show(message, "Interceptor Keyboard Mouse READ", MessageBoxButtons.OK, MessageBoxIcon.Error);
-#else
-        Console.Error.WriteLine(message);
-#endif
     }
 }

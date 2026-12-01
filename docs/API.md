@@ -26,4 +26,11 @@ Une entrée reçue puis ignorée n’est pas renvoyée. En cas de saturation de 
 
 L’[exemple C++](ReadExample.cpp) énumère les périphériques et renvoie le premier lot reçu. Pour le compiler, lancez `cmake -S . -B build -A x64` puis `cmake --build build --config Release`.
 
-Les [sources des installateurs natifs](NativeSetup) et les entrées de compilation de la démo permettent de reconstruire les lanceurs. Les anciens dossiers d’exemples et d’installation restent disponibles pour les versions antérieures.
+Les [sources des installateurs](../Installer) sont regroupées dans `Installer/UI` et `Installer/Console`.
+Pour compiler les deux, extrayez le dossier `Payload` du [ZIP de compilation de la démo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.26/Interceptor-Keyboard-Mouse-READ-Demo-1.0.11.26-BuildInputs.zip), puis lancez cette commande depuis la racine du dépôt.
+
+```powershell
+.\Installer\Build.ps1 -Payload C:\BuildInputs\Payload -OutputDirectory C:\BuildInputs\Installers
+```
+
+Les sources des anciennes versions sont accessibles dans leurs tags Git.

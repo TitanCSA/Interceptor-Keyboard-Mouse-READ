@@ -17,7 +17,7 @@ $ver=Join-Path $target 'Version.cs'
 @('using System.Reflection;','[assembly: AssemblyTitle("Interceptor Keyboard Mouse READ Setup")]',('[assembly: AssemblyVersion("'+$m.Version+'")]'),('[assembly: AssemblyFileVersion("'+$m.Version+'")]')) | Set-Content $ver
 $csc="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $common=@('/nologo','/warnaserror+','/platform:x64','/optimize+',"/win32manifest:$root\SetupLauncher.manifest","/resource:$zip,Payload.zip",'/reference:System.IO.Compression.dll','/reference:System.Windows.Forms.dll',"$root\SetupLauncher.cs",$ver)
-& $csc /target:exe "/out:$target\InterceptorSetupConsole.exe" @common
+& $csc /target:exe "/out:$target\InterceptorSetupConsole.exe" @common "$root\Console\Launcher.cs"
 if($LASTEXITCODE){throw 'Console launcher build failed'}
-& $csc /target:winexe /define:GRAPHICAL "/out:$target\InterceptorSetup.exe" @common
+& $csc /target:winexe "/out:$target\InterceptorSetup.exe" @common "$root\UI\Launcher.cs"
 if($LASTEXITCODE){throw 'Graphical launcher build failed'}
