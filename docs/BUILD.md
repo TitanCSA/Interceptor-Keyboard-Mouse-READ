@@ -17,4 +17,6 @@ The default build creates all the demo examples and both launchers. By default, 
 
 This command uses the Microsoft-signed demo payload tracked under `Installer/UI/Package/Payload`. Pass `-Payload` to select an extracted matching production payload. The build compiles the user-mode tools and packages the supplied driver binaries.
 
+Both installer executables run their installation and removal actions without PowerShell. On a test machine, `InterceptorSetupConsole.exe --verify-package` checks the embedded driver signatures and INF without installing the driver.
+
 The SDK ZIP builds the console examples by running `cmake -S . -B build -A x64` and `cmake --build build --config Release`.

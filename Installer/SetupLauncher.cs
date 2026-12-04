@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
@@ -11,9 +10,10 @@ internal static partial class Setup
     [STAThread]
     private static int Main(string[] args)
     {
+        bool verify = args.Length == 1 && args[0] == "--verify-package";
         bool remove = args.Length == 1 && (args[0] == "/uninstall" || args[0] == "--uninstall");
         if (args.Length == 0 && !SelectAction(ref remove)) return 0;
-        if (args.Length != 0 && !remove && !(args.Length == 1 && (args[0] == "/install" || args[0] == "--install"))) return 87;
+        if (args.Length != 0 && !verify && !remove && !(args.Length == 1 && (args[0] == "/install" || args[0] == "--install"))) return 87;
 
         string folder = Path.Combine(Path.GetTempPath(), "InterceptorRead-" + Guid.NewGuid().ToString("N"));
         try
@@ -28,18 +28,19 @@ internal static partial class Setup
             access.AddAccessRule(new FileSystemAccessRule(system, FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
             Directory.CreateDirectory(folder, access);
             Extract(folder);
-            var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-            var powershell = Path.Combine(windows, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-            var arguments = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" +
-                Path.Combine(folder, "Install.ps1") + "\"" + (remove ? " -Uninstall" : "");
-            var info = new ProcessStartInfo(powershell, arguments);
-            info.UseShellExecute = false;
-            return RunInstaller(info, remove);
+            if (verify)
+            {
+                new ReadInstaller(folder, Console.WriteLine).VerifyPackage();
+                Console.WriteLine("Signed READ installer payload verified. No system changes made.");
+                return 0;
+            }
+            return RunInstaller(folder, remove);
         }
         catch (Exception error)
         {
+            var failure = error as InstallerFailure;
             ShowError(error.Message);
-            return 1;
+            return failure == null ? 1 : failure.ExitCode;
         }
         finally
         {

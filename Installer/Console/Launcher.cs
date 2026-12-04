@@ -1,17 +1,12 @@
 using System;
-using System.Diagnostics;
 
 internal static partial class Setup
 {
     private static bool SelectAction(ref bool remove) { return true; }
 
-    private static int RunInstaller(ProcessStartInfo info, bool remove)
+    private static int RunInstaller(string folder, bool remove)
     {
-        using (var process = Process.Start(info))
-        {
-            process.WaitForExit();
-            return process.ExitCode;
-        }
+        return new ReadInstaller(folder, Console.WriteLine).Run(remove);
     }
 
     private static void ShowError(string message)
