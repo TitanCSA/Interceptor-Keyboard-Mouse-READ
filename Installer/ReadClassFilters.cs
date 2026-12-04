@@ -35,6 +35,18 @@ internal sealed class ReadClassFilters : IDisposable
 
     internal bool IsConfigured() { return Plan(false).Count == 0; }
 
+    internal bool HasReadRegistration()
+    {
+        foreach (string id in Classes)
+            using (var key = OpenClass(ClassRoot + id, false))
+                foreach (string name in FilterNames)
+                {
+                    string[] entries = Read(key, name);
+                    if (entries != null && (entries.Contains(service, NameComparer) || entries.Contains(otherService, NameComparer))) return true;
+                }
+        return false;
+    }
+
     internal bool Apply(bool remove, Action beforeChange = null)
     {
         List<Change> changes = Plan(remove);

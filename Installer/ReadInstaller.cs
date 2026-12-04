@@ -85,10 +85,12 @@ internal sealed class ReadInstaller
                 if (IsSet(Registry.LocalMachine.GetValueAt(Services + package.ReadService, "DeleteFlag")))
                     throw new InstallerFailure("Windows is still removing the previous READ driver. Restart Windows, then run setup again.",
                         remove ? Restart : RestartBeforeRetry);
-                string image = InstalledImage();
-                Version installed = image == null ? null : CheckInstalledPackage(image, remove);
                 using (var filters = new ReadClassFilters(package.ReadService))
+                {
+                    string image = ExistingInstalledImage(filters);
+                    Version installed = image == null ? null : CheckInstalledPackage(image, remove);
                     return remove ? Uninstall(filters) : Install(filters, image, installed);
+                }
             }
             finally { mutex.ReleaseMutex(); }
         }
@@ -187,6 +189,44 @@ internal sealed class ReadInstaller
                 throw new InvalidOperationException("The registered READ service does not reference its expected Driver Store image.");
             return image;
         }
+    }
+
+    private string ExistingInstalledImage(ReadClassFilters filters)
+    {
+        string image = InstalledImage();
+        if (image == null) return null;
+        string directory = Path.GetDirectoryName(image);
+        string owner = Path.GetFileName(directory);
+        bool knownOwner = false;
+        foreach (string edition in MapperServices)
+            if (owner.StartsWith(edition + "Control.inf_", StringComparison.OrdinalIgnoreCase)) knownOwner = true;
+        if (!knownOwner) return image;
+
+        try { File.GetAttributes(directory); return image; }
+        catch (DirectoryNotFoundException) { }
+        catch (FileNotFoundException) { }
+
+        // PnP can remove the published package and leave its stopped service
+        // registered. The next install can rebind it when no device uses it.
+        if (DriverRunning() || filters.HasReadRegistration() || ControlDevicePresent())
+            throw new InstallerFailure("Windows still references a missing READ package. Restart Windows, then use the matching READ installer to finish recovery.", RestartBeforeRetry);
+        log("Windows retained a stopped READ service after removing its package. Setup can use the current package.");
+        return null;
+    }
+
+    private static bool ControlDevicePresent()
+    {
+        using (var query = new ManagementObjectSearcher("SELECT PNPDeviceID FROM Win32_PnPEntity WHERE Present = TRUE AND PNPClass = 'System'"))
+        using (var devices = query.Get())
+            foreach (ManagementObject device in devices)
+                using (device)
+                {
+                    string id = device["PNPDeviceID"] as string;
+                    if (id == null) continue;
+                    foreach (string edition in MapperServices)
+                        if (id.StartsWith(@"ROOT\" + edition + @"\", StringComparison.OrdinalIgnoreCase)) return true;
+                }
+        return false;
     }
 
     private Version CheckInstalledPackage(string image, bool remove)
