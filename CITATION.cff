@@ -2,8 +2,16 @@ cff-version: 1.2.0
 message: "Please include the release tag or commit and edition when citing this repository."
 title: "Interceptor Keyboard Mouse READ"
 type: software
+version: "1.0.11.27"
+date-released: "2026-12-04"
 authors:
   - name: TitanCSA
 repository-code: https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ
 url: https://titancsa.github.io/projects/interceptor-keyboard-mouse-read/
+keywords:
+  - Windows
+  - keyboard and mouse
+  - per-device input
+  - input remapping
+  - C++17 SDK
 abstract: "Microsoft-signed Windows class-read filter and C++17 SDK for per-device keyboard and mouse input."

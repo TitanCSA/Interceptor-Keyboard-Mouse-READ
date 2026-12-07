@@ -23,6 +23,10 @@ If another Interceptor mapper is installed, uninstall it with its own installer 
 [English project guide](https://titancsa.github.io/projects/interceptor-keyboard-mouse-read/) · [Premier essai en français](https://titancsa.github.io/fr/essayer-interceptor-read/) · [Support and purchase contact](https://titancsa.github.io/about/evidence/#release-contact)
 <!-- simple-start:end -->
 
+## Choose READ for per-device remapping across applications
+
+Use the built-in Windows Raw Input API when your own application needs to distinguish two keyboards or mice. Use READ when your application needs to change or forward input from one selected physical device before other Windows applications receive it. The two-keyboard example uses the full device ID and swaps both press and release transitions on just one keyboard. [Windows input guide](https://titancsa.github.io/guides/windows-raw-input-or-read/) · [Guide en français](https://titancsa.github.io/fr/raw-input-ou-interceptor-read/) · [C++ example](docs/SELECTED-KEYBOARD.md)
+
 ## Input viewer preview
 
 <details>
@@ -165,11 +169,12 @@ To rebuild both launchers with the signed demo payload supplied in this reposito
 
 READ supports Windows x64 keyboard and mouse paths that provide input through the class-driver read interface. Coverage depends on the device and its Windows driver stack. Controller support is available through the separate [Interceptor Gamepad & Controller](https://github.com/TitanCSA/Interceptor-Gamepad-Controller) project. Use each edition's matching SDK and installer.
 
-The queue and input tests ran on Windows 10 and Windows 11 Hyper-V guests with virtual HID devices. The tests covered concurrent input, cross-device routing, process exit, queue overflow and device reconnects. Both Microsoft-signed packages also passed installation, driver-load and uninstall checks on Windows 11 26H2 build 26300.10075.
+Queue and input tests on Windows 10 and Windows 11 Hyper-V guests used virtual HID devices to check concurrent input, cross-device routing, process exit, queue overflow and device reconnects. For the Microsoft-signed demo 1.0.11.27, the startup check received keyboard and mouse events on Windows 10 22H2 after installation and restart, before any device reconnection. See the [startup report and package hash](https://titancsa.github.io/assets/interceptor-read-startup-validation-2026-12-04.json) and the [version-specific compatibility notes](docs/COMPATIBILITY.md).
 
 | Symptom | What to check |
 | --- | --- |
 | Setup asks for a restart | Restart Windows. If you were uninstalling, run uninstall again after the reboot. |
+| Keyboard or mouse only works after reconnecting after a restart | Check the installed READ version. If you still see the issue on demo 1.0.11.27 or later, include your device model and connection type, Windows build and READ version in an issue. See [startup recovery](docs/INSTALLATION.md#resolve-a-setup-or-startup-problem). |
 | Cannot open the filter | Verify that setup completed, the driver and SDK match, and the example is running as administrator. |
 | Capture is busy | Close the other application using READ, then reopen your application. |
 | The commercial driver rejects capture | Activate the installed driver with `InterceptorActivation.exe` or `Verification(key)`. Repeat after a driver reload or restart. |
