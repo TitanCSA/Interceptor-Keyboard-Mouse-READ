@@ -3,7 +3,7 @@
   "DisplayName": "Interceptor Keyboard Mouse READ",
   "Service": "InterceptorKeyboardMouseReadClass",
   "DriverFile": "InterceptorKeyboardMouseReadClass.sys",
-  "Version": "1.0.11.27",
+  "Version": "1.0.11.28",
   "InputMask": 3,
   "ControllerMask": 0,
   "Packages": ["InterceptorKeyboardMouseControl.inf"],

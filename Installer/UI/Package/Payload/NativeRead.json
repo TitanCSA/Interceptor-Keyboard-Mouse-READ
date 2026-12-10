@@ -1,6 +1,6 @@
 ﻿{
     "Schema":  1,
-    "Version":  "1.0.11.27",
+    "Version":  "1.0.11.28",
     "ReadService":  "InterceptorKeyboardMouseReadClass",
     "LegacyService":  "InterceptorKeyboardMouse",
     "Driver":  "InterceptorKeyboardMouseReadClass.sys",

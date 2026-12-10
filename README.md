@@ -2,7 +2,7 @@
 
 Interceptor Keyboard Mouse READ is a Microsoft-signed Windows x64 kernel filter with a C++17 SDK. It captures keyboard and mouse input as it returns from the Windows class-driver read path. Applications can identify the source, modify or drop an input, and forward an input through a selected keyboard or mouse endpoint.
 
-[Download the demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/latest) · [Installation](#install-and-use) · [C++ API](#c-sdk) · [SDK download](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.27-r1/Interceptor-Keyboard-Mouse-READ-SDK-1.0.11.26.zip) · [Commercial edition](https://titancsa.github.io/about/evidence/#release-contact)
+[Download the demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/latest) · [Installation](#install-and-use) · [C++ API](#c-sdk) · [SDK download](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.28-r1/Interceptor-Keyboard-Mouse-READ-SDK-1.0.11.26.zip) · [Commercial edition](https://titancsa.github.io/about/evidence/#release-contact)
 
 <!-- full-version-contact:start -->
 > [!IMPORTANT]
@@ -14,9 +14,9 @@ Interceptor Keyboard Mouse READ is a Microsoft-signed Windows x64 kernel filter 
 <!-- simple-start:start -->
 ## First steps
 
-1. Download the [demo installer](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.27-r1/InterceptorSetup.exe), or download and extract the [demo ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.27-r1) on **Windows 10 or Windows 11 x64**.
+1. Download the [demo installer](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.28-r1/InterceptorSetup.exe), or download and extract the [demo ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.28-r1) on **Windows 10 or Windows 11 x64**.
 2. Run `InterceptorSetup.exe` as administrator and choose **Yes** to install. Restart Windows if setup asks.
-3. Run [`InterceptorExampleUI.exe`](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.27-r1/InterceptorExampleUI.exe) as administrator, then press a key or move the mouse. The viewer displays and forwards the input. Click **Stop** before running another example.
+3. Run [`InterceptorExampleUI.exe`](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.28-r1/InterceptorExampleUI.exe) as administrator, then press a key or move the mouse. The viewer displays and forwards the input. Click **Stop** before running another example.
 
 If another Interceptor mapper is installed, uninstall it with its own installer and restart before installing READ. Use the SDK and installer from the same edition.
 
@@ -44,8 +44,8 @@ These previews come from the READ demo viewer's render mode and show simulated i
 
 | Edition | Version | Contents |
 | --- | --- | --- |
-| [Demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.27-r1) | 1.0.11.27 | Graphical and console installers, a graphical input viewer, seven console examples and the C++ SDK. |
-| [Standalone demo SDK](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.27-r1/Interceptor-Keyboard-Mouse-READ-SDK-1.0.11.26.zip) | 1.0.11.26 | Two C++ SDK files and buildable examples for an installed demo driver. |
+| [Demo](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/tag/demo-1.0.11.28-r1) | 1.0.11.28 | Graphical and console installers, a graphical input viewer, seven console examples and the C++ SDK. |
+| [Standalone demo SDK](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.28-r1/Interceptor-Keyboard-Mouse-READ-SDK-1.0.11.26.zip) | 1.0.11.26 | Two C++ SDK files and buildable examples for an installed demo driver. |
 | [Commercial company ZIP](https://licences.configcsa.com/interceptor-keyboard-mouse-read) | 1.0.10.21 | Graphical and console installers, the activation utility, and the matching C++ SDK with `Verification(key)`. Delivered after purchase. |
 
 Both distribution ZIPs include the Microsoft-signed driver and catalog. The demo allows one hour from the first successful capture in each Windows kernel boot. All applications using the demo share that allowance. When the allowance expires, capture releases and physical input passes through to Windows. Use **Restart** to begin a new kernel boot.
@@ -83,11 +83,11 @@ The filter processes completed reads from the Windows keyboard and mouse class s
 3. The application can leave the packet unchanged, edit it, assign a compatible destination, or drop it by omitting the call to `Send`.
 4. Each call to `Send` queues one packet for the selected endpoint. The call accepts a packet received earlier or one built by the application. Successful completion means the driver accepted the packet into the destination queue.
 
-The capture queue holds up to **16,384 inputs**. When it fills, excess new inputs pass through to Windows and `Receive` reports `ERROR_MORE_DATA`. Call `Receive` again to drain the retained entries. Call `Close()` to release capture and restore passthrough while the application continues running. Exiting the application also releases capture.
+The capture queue holds up to **16,384 inputs**. If it fills or pending input stops progressing, the driver ends capture and returns physical input to Windows. `Receive` reports an error on the affected context. Close that context and open a new one to resume capture. Call `Close()` to release capture and restore passthrough while the application continues running. Exiting the application also releases capture.
 
 ## SDK and packages
 
-The public release ships the Windows x64 demo SDK as a [C++17 source ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.27-r1/Interceptor-Keyboard-Mouse-READ-SDK-1.0.11.26.zip). Use the [matching driver and SDK guide](https://github.com/TitanCSA/sdk-packages/tree/main/projects/Interceptor-Keyboard-Mouse-READ#readme) and [build the first SDK check](https://titancsa.github.io/projects/interceptor-keyboard-mouse-read/#first-sdk-check). The first check opens and closes capture and starts the demo clock when the demo driver is installed.
+The public release ships the Windows x64 demo SDK as a [C++17 source ZIP](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse-READ/releases/download/demo-1.0.11.28-r1/Interceptor-Keyboard-Mouse-READ-SDK-1.0.11.26.zip). Use the [matching driver and SDK guide](https://github.com/TitanCSA/sdk-packages/tree/main/projects/Interceptor-Keyboard-Mouse-READ#readme) and [build the first SDK check](https://titancsa.github.io/projects/interceptor-keyboard-mouse-read/#first-sdk-check). The first check opens and closes capture and starts the demo clock when the demo driver is installed.
 
 ## C++ SDK
 
@@ -166,6 +166,8 @@ To rebuild both launchers with the signed demo payload supplied in this reposito
 [Installer/UI](Installer/UI) and [Installer/Console](Installer/Console) contain the two launcher interfaces. [Installer](Installer) also contains the shared launcher, manifest and build script. The installer build packages the supplied signed driver payload. The current kernel driver is distributed in binary form.
 
 ## Compatibility and troubleshooting
+
+Demo 1.0.11.28 restores normal Windows input when a capture application stalls with input pending. Another application can then open a capture context without restarting Windows.
 
 READ supports Windows x64 keyboard and mouse paths that provide input through the class-driver read interface. Coverage depends on the device and its Windows driver stack. Controller support is available through the separate [Interceptor Gamepad & Controller](https://github.com/TitanCSA/Interceptor-Gamepad-Controller) project. Use each edition's matching SDK and installer.
 

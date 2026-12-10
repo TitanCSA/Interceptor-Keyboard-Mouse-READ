@@ -6,4 +6,4 @@ The signed demo 1.0.11.26 was installed, loaded after restart and removed in Hyp
 
 With the signed demo 1.0.11.27, the startup check on Windows 10 22H2 Hyper-V received all 20 test key press and release pairs and 20 left-click pairs before device reconnection. See the [package hash and test conditions](https://titancsa.github.io/assets/interceptor-read-startup-validation-2026-12-04.json). Separate queue and input tests used virtual HID fixtures in Windows 10 and Windows 11 guests. See the [API guide](API.md) for the packet and device model.
 
-The demo 1.0.11.27 release includes SDK and examples 1.0.11.26. The commercial package supplies the matching commercial SDK and activation support. Other Interceptor editions use their own driver interfaces and SDKs.
+The demo 1.0.11.28 release includes SDK and examples 1.0.11.26. The commercial package supplies the matching commercial SDK and activation support. Other Interceptor editions use their own driver interfaces and SDKs.

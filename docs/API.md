@@ -10,7 +10,7 @@ Compile `InterceptorRead/InterceptorRead.cpp` once and include `InterceptorRead.
 | `Close()` | Releases capture and lets Windows receive physical input normally. A pending `Receive` reports `ERROR_OPERATION_ABORTED`. |
 | `Verification(const std::string& key)` | Activates the commercial driver until reload or restart. The implementation and matching headers come with the company ZIP. |
 
-The first input call opens capture and requires the matching installed driver. One owner is supported at a time. An intercepted entry left unsent is consumed. The queue retains up to 16,384 entries and reports overflow as `ERROR_MORE_DATA` while excess physical input passes through. Call `Receive` again to drain the retained entries.
+The first input call opens capture and requires the matching installed driver. One owner is supported at a time. An intercepted entry left unsent is consumed. The queue retains up to 16,384 entries. If it fills or queued input stops progressing, the driver revokes capture and returns physical input to Windows. Close the failed context and open a new one to resume capture.
 
 `Input::DeviceID.type` selects `packet.keyboard` or `packet.mouse`. Keep press and release transitions consistent if transforming a key or button. The public SDK relies on Windows x64 C++17.
 
