@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(InterceptorKeyboardMouseRead VERSION 1.0.11.26 LANGUAGES CXX)
+project(InterceptorKeyboardMouseRead VERSION 1.0.11.30 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Use the Visual Studio C++ toolchain for Windows x64.")

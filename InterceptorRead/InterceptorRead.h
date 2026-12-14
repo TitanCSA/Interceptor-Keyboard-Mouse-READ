@@ -41,6 +41,8 @@ struct Input {
 };
 
 // The first input operation opens capture. The driver owns the queue.
+// If the watchdog ends a stalled session, Receive returns an empty batch.
+// Call Receive again for a new session. Never replay a batch after Send fails.
 std::vector<Input> Receive(DWORD timeout = INFINITE);
 void Send(const Input& input);
 std::vector<DeviceId> ListDevices();

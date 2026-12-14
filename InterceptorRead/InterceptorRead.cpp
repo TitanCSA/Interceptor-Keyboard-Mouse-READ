@@ -77,10 +77,28 @@ struct Connection {
 
 std::mutex connectionLock;
 std::shared_ptr<Connection> active;
+bool needsRead = false;
 
-std::shared_ptr<Connection> GetConnection() {
+// Retire only the connection that failed. A concurrent Close or a new
+// session must never be undone by a late completion on the old handle.
+bool Retire(const std::shared_ptr<Connection>& current, DWORD error) {
+    const bool timeout = error == ERROR_SEM_TIMEOUT || error == ERROR_TIMEOUT;
+    if (!timeout && error != ERROR_MORE_DATA && error != ERROR_NOT_READY &&
+        error != ERROR_INVALID_HANDLE) return false;
     std::lock_guard<std::mutex> lock(connectionLock);
+    if (active == current) {
+        active.reset();
+        needsRead = true;
+    }
+    return timeout;
+}
+
+std::shared_ptr<Connection> GetConnection(bool sending = false) {
+    std::lock_guard<std::mutex> lock(connectionLock);
+    if (sending && needsRead)
+        throw std::system_error(ERROR_NOT_READY, std::system_category(), "Refresh READ session before sending");
     if (!active) active = std::make_shared<Connection>();
+    needsRead = false;
     return active;
 }
 
@@ -114,6 +132,7 @@ std::vector<Input> Receive(DWORD timeout) {
         const DWORD error = GetLastError();
         if (WaitForSingleObject(connection->stopped.value, 0) == WAIT_OBJECT_0)
             Fail("READ capture closed", ERROR_OPERATION_ABORTED);
+        if (Retire(connection, error)) return {};
         if (error == ERROR_INSUFFICIENT_BUFFER && inputs.size() < Capacity) {
             inputs.resize((std::min)(inputs.size() * 2, static_cast<std::size_t>(Capacity)));
             continue;
@@ -129,12 +148,16 @@ std::vector<Input> Receive(DWORD timeout) {
 }
 
 void Send(const Input& input) {
-    const auto connection = GetConnection();
+    const auto connection = GetConnection(true);
     const auto& id = input.DeviceID;
     WireInput wire{{id.endpoint, static_cast<std::uint32_t>(id.type), id.unit_id, 0}, input.packet};
     DWORD bytes = 0;
     if (!DeviceIoControl(connection->device.value, Control(0xCA9), &wire, sizeof(wire),
-                         nullptr, 0, &bytes, nullptr)) Fail("Send queued READ input");
+                         nullptr, 0, &bytes, nullptr)) {
+        const DWORD error = GetLastError();
+        Retire(connection, error);
+        Fail("Send queued READ input", error);
+    }
 }
 
 std::vector<DeviceId> ListDevices() {
@@ -142,7 +165,11 @@ std::vector<DeviceId> ListDevices() {
     WireDeviceList list{};
     DWORD bytes = 0;
     if (!DeviceIoControl(connection->device.value, Control(0xCA7), nullptr, 0,
-                         &list, sizeof(list), &bytes, nullptr)) Fail("List READ devices");
+                         &list, sizeof(list), &bytes, nullptr)) {
+        const DWORD error = GetLastError();
+        Retire(connection, error);
+        Fail("List READ devices", error);
+    }
     if (bytes != sizeof(list) || list.count > MaxDevices)
         Fail("Invalid READ device list", ERROR_INVALID_DATA);
 
@@ -157,6 +184,7 @@ std::vector<DeviceId> ListDevices() {
 
 void Close() {
     std::lock_guard<std::mutex> lock(connectionLock);
+    needsRead = false;
     if (!active) return;
 
     if (!SetEvent(active->stopped.value)) Fail("Signal READ capture stop");
