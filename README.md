@@ -23,6 +23,18 @@ If another Interceptor mapper is installed, uninstall it with its own installer 
 [English project guide](https://titancsa.github.io/projects/interceptor-keyboard-mouse-read/) · [Premier essai en français](https://titancsa.github.io/fr/essayer-interceptor-read/) · [Support and purchase contact](https://titancsa.github.io/about/evidence/#release-contact)
 <!-- simple-start:end -->
 
+## Release activation help
+
+The NetworkPilot3 Company package includes an updated activation tool and C++ SDK.
+Use `InterceptorActivation.exe --diagnose-network` for a key-free HTTPS check.
+If your application calls the SDK directly, rebuild it with the matching Release SDK.
+Demo users can skip this step.
+
+Error 12175 indicates a response decoding failure with WinINet or an HTTPS
+validation failure with WinHTTP. For a separate connectivity check,
+[download the standalone Windows x64 diagnostic](https://github.com/TitanCSA/Interceptor-Keyboard-Mouse/releases/download/v1.0.5.4-demo-r5/Release-NetworkCheck-Pilot3.zip).
+Keep your license key private when sharing a report.
+
 ## Choose READ for per-device remapping across applications
 
 Use the built-in Windows Raw Input API when your own application needs to distinguish two keyboards or mice. Use READ when your application needs to change or forward input from one selected physical device before other Windows applications receive it. The two-keyboard example uses the full device ID and swaps both press and release transitions on just one keyboard. [Windows input guide](https://titancsa.github.io/guides/windows-raw-input-or-read/) · [Guide en français](https://titancsa.github.io/fr/raw-input-ou-interceptor-read/) · [C++ example](docs/SELECTED-KEYBOARD.md)
